@@ -303,6 +303,12 @@ FAAC defaults to AAC-LC and requires version 2.0 or newer with SBR
 support for HE-AAC. FDK-AAC defaults to HE-AAC below 64 kbit/s
 and AAC-LC otherwise. Omit this option for 'xaac'.
 .TP
+.I ps
+For 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v2 with parametric
+stereo. The default is 'no'. This requires stereo input and output
+and enables SBR. Omit 'sbr' or set it to 'yes'. Players without
+parametric stereo support may play the mono core only.
+.TP
 .I liveLoudness
 For 'xaac' only, set the live loudness level in LUFS.
 The range is \-31 to \-10 and the default is \-23.
@@ -507,6 +513,12 @@ with spectral band replication or 'no' to select AAC-LC.
 FAAC defaults to AAC-LC and requires version 2.0 or newer with SBR
 support for HE-AAC. FDK-AAC defaults to HE-AAC below 64 kbit/s
 and AAC-LC otherwise. Omit this option for 'xaac'.
+.TP
+.I ps
+For 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v2 with parametric
+stereo. The default is 'no'. This requires stereo input and output
+and enables SBR. Omit 'sbr' or set it to 'yes'. Players without
+parametric stereo support may play the mono core only.
 .TP
 .I liveLoudness
 For 'xaac' only, set the live loudness level in LUFS.

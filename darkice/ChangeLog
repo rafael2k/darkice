@@ -2,7 +2,8 @@ Unreleased
     o Add xHE-AAC (USAC) encoding for Icecast 2 and files through fdk-xhe-aac.
     o Support FAAC 2.x and 3.x alongside the legacy API, based on PRs #216
       by Daeho Ro and #219 by Nils Schimmelmann. Add manual SBR selection
-      for FAAC and FDK-AAC.
+      for FAAC and FDK-AAC. Enable optional HE-AAC v2 with ps = yes
+      for stereo FDK-AAC output.
     o Fix the FDK-AAC build without libsamplerate (#218), mono PCM offsets,
       buffered writes across the ring boundary (#215) and file output reuse.
 03-01-2020 Darkice 1.4 released

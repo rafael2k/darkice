@@ -68,7 +68,7 @@ class AudioEncoder : public Sink, public virtual Referable
          *          described by quality
          */
         enum BitrateMode { cbr, abr, vbr };
-        enum SbrMode { sbrDefault, sbrOff, sbrOn };
+        enum SbrMode { sbrDefault, sbrOff, sbrOn, sbrWithPs };
 
     private:
 

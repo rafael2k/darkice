@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def run(fmt, channels, bitrate, extra="", error=None):
         mode = "abr" if fmt == "aac" else "cbr"
+        path = root / ("test.loas" if fmt in ("xaac", "xheaac") else "test.aac")
         cfg.write_text(f"""[general]
 duration = 4
 bufferSecs = 1
@@ -79,7 +80,7 @@ channel = {channels}
 format = {fmt}
 bitrateMode = {mode}
 bitrate = {bitrate}
-fileName = {root}/test.loas
+fileName = {path}
 {extra}
 """)
         result = subprocess.run(["./darkice", "-c", cfg], timeout=30, stdout=subprocess.PIPE,
@@ -88,7 +89,7 @@ fileName = {root}/test.loas
             assert result.returncode == 1 and error in result.stdout, result.stdout
         else:
             assert result.returncode == 0, result.stdout
-        return root / "test.loas"
+        return path
 
     for channels, fmt in [(1, "xheaac"), (2, "xaac")]:
         pcm = array.array("h", (int(5000 * math.sin(2 * math.pi * freq * i / 48000))
@@ -100,23 +101,53 @@ fileName = {root}/test.loas
 
     if "#define HAVE_FDKXHEAAC_LIB 1" in build:
         run("xaac", 2, 32, "sbr = yes", "sbr applies only")
+        run("xaac", 2, 32, "ps = yes", "ps applies only")
         run("xaac", 2, 32, "liveLoudness = -9", "liveLoudness")
         run("xaac", 2, 32, "sampleRate = 44100", "must match input")
     else:
         run("xaac", 2, 32, error="not compiled with xHE-AAC")
 
     # The ADTS sample rate index identifies the core rate. SBR doubles it.
-    def check_adts(fmt, bitrate, sbr, expected_index):
-        data = run(fmt, 2, bitrate, sbr).read_bytes()
+    def check_adts(fmt, bitrate, options, expected_index, core_channels=2):
+        path = run(fmt, 2, bitrate, options)
+        data = path.read_bytes()
         assert len(data) > 7 and data[0] == 0xff and data[1] & 0xf0 == 0xf0
-        assert ((data[2] >> 2) & 15) == expected_index, (fmt, bitrate, sbr)
+        assert ((data[2] >> 2) & 15) == expected_index, (fmt, bitrate, options)
+        assert ((data[2] & 1) << 2 | data[3] >> 6) == core_channels
+        return path
 
     if "#define HAVE_FDKAAC_LIB 1" in build:
         check_adts("aacp", 32, "", 6)
         check_adts("aacp", 32, "sbr = no", 3)
         check_adts("aacp", 64, "sbr = yes", 6)
         run("aacp", 2, 32, "sbr = invalid", "sbr must be yes or no")
+        run("aacp", 2, 24, "ps = invalid", "ps must be yes or no")
+        run("aacp", 1, 24, "ps = yes", "requires stereo")
+        run("aacp", 2, 24, "ps = yes\nsbr = no", "requires SBR")
+        check_adts("aacp", 24, "ps = no", 6)
+        check_adts("aacp", 24, "ps = yes\nsbr = yes", 6, core_channels=1)
+        run("aacp", 2, 24, "ps = yes\nchannel = 1", "requires stereo")
+        # Alternate hard-panned tones. PS carries a mono AAC core in ADTS.
+        for i in range(len(pcm) // 2):
+            silent_channel = 1 if i < 96000 else 0
+            pcm[2 * i + silent_channel] = 0
+        (root / "tone.raw").write_bytes(pcm.tobytes())
+        path = check_adts("aacp", 24, "ps = yes", 6, core_channels=1)
+        decoder = os.environ.get("FDK_AAC_DEC")
+        if decoder:
+            wav = root / "ps.wav"
+            subprocess.run([decoder, path, wav], check=True, timeout=15)
+            with wave.open(str(wav)) as audio:
+                assert audio.getnchannels() == 2 and audio.getframerate() == 48000
+                for active in (0, 1):
+                    audio.setpos(24000 + active * 96000)
+                    samples = array.array("h", audio.readframes(48000))
+                    if sys.byteorder != "little":
+                        samples.byteswap()
+                    power = [sum(x*x for x in samples[c::2]) for c in (0, 1)]
+                    assert power[active] > 100 * power[1 - active], power
     if "#define HAVE_FAAC_LIB 1" in build:
+        run("aac", 2, 32, "ps = yes", "requires format = aacp")
         check_adts("aac", 32, "", 3)
         check_adts("aac", 32, "sbr = no", 3)
         if os.environ.get("TEST_FAAC_SBR") == "0":

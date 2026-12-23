@@ -145,11 +145,29 @@ static const char fileid[] = "$Id$";
 static AudioEncoder::SbrMode
 aacSbrMode( const ConfigSection * section )
 {
-    const char * value = section->get( "sbr");
-    if ( !value ) return AudioEncoder::sbrDefault;
-    if ( Util::strEq( value, "yes") ) return AudioEncoder::sbrOn;
-    if ( Util::strEq( value, "no") ) return AudioEncoder::sbrOff;
-    throw Exception( __FILE__, __LINE__, "AAC sbr must be yes or no");
+    const char * sbr = section->get( "sbr");
+    const char * ps = section->get( "ps");
+    if ( sbr && !Util::strEq( sbr, "yes") && !Util::strEq( sbr, "no") ) {
+        throw Exception( __FILE__, __LINE__, "AAC sbr must be yes or no");
+    }
+    if ( ps && !Util::strEq( ps, "yes") && !Util::strEq( ps, "no") ) {
+        throw Exception( __FILE__, __LINE__, "AAC ps must be yes or no");
+    }
+    if ( ps && Util::strEq( ps, "yes") ) {
+        if ( !Util::strEq( section->get( "format"), "aacp") ) {
+            throw Exception( __FILE__, __LINE__, "ps = yes requires format = aacp");
+        }
+        if ( sbr && Util::strEq( sbr, "no") ) {
+            throw Exception( __FILE__, __LINE__, "ps = yes requires SBR");
+        }
+        const char * channel = section->get( "channel");
+        if ( channel && Util::strToL( channel) != 2 ) {
+            throw Exception( __FILE__, __LINE__, "ps = yes requires stereo output");
+        }
+        return AudioEncoder::sbrWithPs;
+    }
+    if ( !sbr ) return AudioEncoder::sbrDefault;
+    return Util::strEq( sbr, "yes") ? AudioEncoder::sbrOn : AudioEncoder::sbrOff;
 }
 #endif
 
@@ -168,6 +186,9 @@ createXheAacEncoder( Sink * sink, const AudioSource * source,
 #ifdef HAVE_FDKXHEAAC_LIB
     if ( section->get( "sbr") ) {
         throw Exception( __FILE__, __LINE__, "sbr applies only to aac and aacp, remove it for xaac");
+    }
+    if ( section->get( "ps") ) {
+        throw Exception( __FILE__, __LINE__, "ps applies only to aacp, remove it for xaac");
     }
     const char * level = section->get( "liveLoudness");
     return new XheAacEncoder( sink, source, mode, bitrate, sampleRate, channel,

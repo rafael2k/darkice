@@ -92,8 +92,9 @@ aacPlusEncoder :: open ( void )
     maxOutputBytes = 20480;
 
     const bool useSbr = sbr == sbrOn || (sbr == sbrDefault && bitrate < 64000);
-    const int aot = useSbr ? AOT_SBR : AOT_AAC_LC;
-    reportEvent(1, useSbr ? "HE-AAC (SBR)" : "AAC-LC");
+    const int aot = sbr == sbrWithPs ? AOT_PS : (useSbr ? AOT_SBR : AOT_AAC_LC);
+    reportEvent(1, aot == AOT_PS ? "HE-AAC v2 (SBR + PS)" :
+                   useSbr ? "HE-AAC (SBR)" : "AAC-LC");
 
     if (aacEncoder_SetParam(encoderHandle, AACENC_AOT, aot) != AACENC_OK) {
         throw Exception( __FILE__, __LINE__,
@@ -181,7 +182,8 @@ aacPlusEncoder :: open ( void )
 		return 1;
 	}
 
-    inputSamples = info.frameLength * OutChannels;
+    // With PS the ADTS core is mono, but the encoder still takes stereo PCM.
+    inputSamples = info.frameLength * info.inputChannels;
     // initialize the resampling coverter if needed
     if ( converter ) {
 #ifdef HAVE_SRC_LIB

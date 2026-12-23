@@ -83,7 +83,19 @@ file output use bitrateMode = abr. Format = aacp uses FDK-AAC and
 defaults to HE-AAC below 64 kbit/s and AAC-LC otherwise. Use
 bitrateMode = cbr. Either format accepts sbr = yes to force HE-AAC v1
 or sbr = no to force AAC-LC. HE-AAC with FAAC requires FAAC 2.0 or
-newer with SBR support. Omit sbr for xaac.
+newer with SBR support.
+
+To use HE-AAC v2 with parametric stereo, set the following options in
+a stereo file or Icecast 2 output section.
+
+    format = aacp
+    bitrateMode = cbr
+    bitrate = 24
+    ps = yes
+
+Parametric stereo is off by default. It requires stereo input and
+output and enables SBR, so omit sbr or set it to yes. Players without
+PS support may play only the mono core. Omit both ps and sbr for xaac.
 
 
 3. Reporting crashes

@@ -155,6 +155,9 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
                                  getInBitsPerSample() );
             }
 
+            if ( sbr == sbrWithPs && (getInChannel() != 2 || getOutChannel() != 2) ) {
+                throw Exception( __FILE__, __LINE__, "ps = yes requires stereo input and output");
+            }
             if ( getInChannel() > 2 ) {
                 throw Exception( __FILE__, __LINE__,
                          "unsupported number of input channels for the encoder",
