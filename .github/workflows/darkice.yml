@@ -38,10 +38,10 @@ jobs:
       run: make -j
       working-directory: ./darkice
     - name: make check
-      run: make check
+      run: make check VERBOSE=1
       working-directory: ./darkice
     - name: make distcheck
-      run: make distcheck
+      run: make distcheck VERBOSE=1
       working-directory: ./darkice
 
   aac:
