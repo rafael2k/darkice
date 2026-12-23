@@ -164,7 +164,7 @@ static void update_destination(GtkWidget *widget, gpointer data) {
   gtk_widget_set_sensitive(combo_format, use_format);
   gtk_widget_set_tooltip_text(combo_format, use_format ?
       gettext("Choose xaac for xHE-AAC with FDK 3. Use Constant bitrate and 16-bit input.") :
-      gettext("DarkIce selects the format for this server."));
+      gettext("DarkSnow uses MP3 for Icecast 1 and Shoutcast."));
   gtk_entry_set_placeholder_text(GTK_ENTRY(entry_localdump),
                                  file ? gettext("Recording filename") : gettext("Optional"));
 }

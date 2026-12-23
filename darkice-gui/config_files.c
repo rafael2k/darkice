@@ -180,6 +180,8 @@ gboolean darkice_config_store(GError **error) {
                          channel[0], section, mode);
   if (use_format)
     g_string_append_printf(cfg, "format = %s\n", format);
+  else if (!strcmp(section, "icecast"))
+    g_string_append(cfg, "format = mp3\n");
   g_string_append_printf(cfg, "bitrate = %s\nquality = %s\n",
                          field_text(combo_bitrate), field_text(combo_quality));
 

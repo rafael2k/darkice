@@ -46,11 +46,11 @@ msgstr "sim"
 
 #: darksnow.c:142
 msgid "Start Streaming"
-msgstr "Iniciar Transmissao"
+msgstr "Iniciar Transmissão"
 
 #: darksnow.c:143
 msgid "Stop Streaming"
-msgstr "Parar Transmissao"
+msgstr "Parar Transmissão"
 
 #: darksnow.c:144 interface.c:384
 msgid "Show Details"
@@ -66,11 +66,11 @@ msgstr "Arquivo"
 
 #: darksnow.c:162
 msgid "Open Configuration"
-msgstr "Abrir Configuracao"
+msgstr "Abrir Configuração"
 
 #: darksnow.c:163
 msgid "Save Configuration"
-msgstr "Salvar Configuracao"
+msgstr "Salvar Configuração"
 
 #: darksnow.c:164
 msgid "Quit and don't stop darkice"
@@ -137,23 +137,23 @@ msgstr "Salvar Arquivo"
 
 #: darksnow.c:213 darksnow.c:270
 msgid "Local Dump File"
-msgstr "Arquivo de Dump Local"
+msgstr "Arquivo de Gravação Local"
 
 #: darksnow.c:223
 msgid "Server Options"
-msgstr "Opcoes do Servidor"
+msgstr "Opções do Servidor"
 
 #: darksnow.c:224
 msgid "Audio Options"
-msgstr "Opcoes de Audio"
+msgstr "Opções de Áudio"
 
 #: darksnow.c:225
 msgid "Streaming Description"
-msgstr "Descricao da Transmissao"
+msgstr "Descrição da Transmissão"
 
 #: darksnow.c:232
 msgid "Streaming Destination: "
-msgstr "Destino da Transmissao: "
+msgstr "Destino da Transmissão: "
 
 #: darksnow.c:241
 msgid "Server: "
@@ -181,7 +181,7 @@ msgstr "Arquivo de Dump Remoto: "
 
 #: darksnow.c:273
 msgid "Add date to local dump filename? "
-msgstr "Adicinar a data ao nome do arquivo de dump local? "
+msgstr "Adicionar a data ao nome do arquivo local? "
 
 #: darksnow.c:278
 msgid "Format: "
@@ -303,89 +303,45 @@ msgstr "Erro"
 msgid "Hide Details"
 msgstr "Esconder Detalhes"
 
-#: tooltips.c:42
-msgid ""
-"Field that indicates the name of the server.\n"
-"Eg: orelha2.radiolivre.org"
-msgstr ""
-"Campo que indica o nome do servidor.\n"
-"Ex: orelha2.radiolivre.org"
+#: tooltips.c:41
+msgid "Enter a hostname or address without a port or path. For TLS, use the name on the certificate."
+msgstr "Informe o nome ou endereço do servidor sem porta nem caminho. Para TLS, use o nome do certificado."
 
 #: tooltips.c:43
-msgid ""
-"Field that indicates the server port that you'll connect.\n"
-"Eg: 8000"
-msgstr ""
-"Campo que indica a porta do servidor na qual voce ira se conectar.\n"
-"Ex: 8000"
-
-#: tooltips.c:44
-msgid ""
-"Field that indicates the mount point for the stream.\n"
-"Eg: radio_x.ogg\n"
-" Remember to put a \".ogg\" at the end of the mountpoint if you want to use "
-"ogg/vorbis!"
-msgstr ""
-"Campo que indica o ponto de montagem para o stream.\n"
-"Ex: radio_x.ogg\n"
-" Lembre-se de colocar um \".ogg\" no final do ponto de montagem caso voce queira "
-"usar ogg/vorbis!"
+msgid "Enter the source port. For Icecast 2 (TLS), use the TLS source port."
+msgstr "Informe a porta de transmissão. Para Icecast 2 (TLS), use a porta de transmissão com TLS."
 
 #: tooltips.c:45
-msgid ""
-"Field that indicates the password for the stream, provided by the server "
-"administrator."
-msgstr ""
-"Campo que indica a senha do stream, fornecida pelo administrador do servidor."
+msgid "Enter a mount point such as radio.opus, radio.ogg or radio.loas."
+msgstr "Informe o ponto de montagem, como radio.opus, radio.ogg ou radio.loas."
 
-#: tooltips.c:46
-msgid ""
-"Field that indicates the file the IceCast server should dump the contents of "
-"this stream on its side (server side).\n"
-"Eg: remote_file_name.mp3"
-msgstr ""
-"Campo que indica o arquivo no qual o servidor IceCast ira depositar o conteudo "
-"deste stream, no seu lado (server side).\n "
-"Ex: arquivo_remoto.mp3"
+#: tooltips.c:47
+msgid "Use the source password. Saved profiles contain this password in plain text."
+msgstr "Use a senha da fonte de áudio. Os perfis salvos contêm essa senha em texto simples."
 
-#: tooltips.c:48
-msgid ""
-"Field that indicates the file where the same data sent to the stream will be "
-"dumped.\n"
-"Eg: local_file_name.mp3"
-msgstr ""
-"Campo que indica o arquivo no qual sera depositado os mesmos dados enviados "
-"ao stream.\n"
-"Ex: arquivo_local.mp3"
+#: tooltips.c:49
+msgid "Optional recording path on an Icecast 1 server."
+msgstr "Caminho opcional para gravação no servidor Icecast 1."
 
-#: tooltips.c:50
-msgid ""
-"If you want to automatically insert a date string in the localDumpFile name, "
-"check this option."
-msgstr ""
-"Se voce quer que seja inserida a data no nome do arquivo de dump local, marque "
-"essa opcao."
+#: tooltips.c:51
+msgid "Choose a recording path for File or save a copy of the outgoing stream. An existing file may be overwritten."
+msgstr "Escolha o arquivo de gravação para o destino File ou salve uma cópia da transmissão. Um arquivo existente pode ser sobrescrito."
 
-#: tooltips.c:54
-msgid ""
-"Field that indicates the verbosity level of darkice.\n"
-"Use a value greater than 0 if you want more information in 'Details Window'."
-msgstr ""
-"Campo que indica o nivel de verbosidade do darkice.\n"
-"Use um valor maior que 0 caso voce queira maior quantidade de informacao na janela de detalhes."
+#: tooltips.c:53
+msgid "Insert the local date and time before the file extension."
+msgstr "Insira a data e a hora locais antes da extensão do arquivo."
 
 #: tooltips.c:55
-msgid ""
-"For OSS DSP audio device to record from, use /dev/dsp_ (eg. /dev/dsp), for "
-"ALSA, use hw:_,_ (eg. hw:0,0), and to create an unconnected input port in "
-"jack, use 'jack', or use 'jack_auto' to automatically make Jack connect to "
-"the first source. (if you choose jack you must set the samplerate to the "
-"same jack samplerate!)"
-msgstr ""
-"Para usar como dispositivo de captura um dispositivo OSS, usar /dev/dsp_ (ex: /dev/dsp), para "
-"usar um dispositivo ALSA, usar hw:_,_ (ex: hw:0,0), e para criar uma porta de entrada desconectada no jack, "
-"usar 'jack', ou use 'jack_auto' para automaticamente fazer o jack conectar ao primeiro dispositivo fonte. "
-"(Se voce escolheu o jack, lembre-se de utilizar a mesma taxa de amostragem utilizada pelo jack!"
+msgid "Set the DarkIce log level from 0 to 10. Try 3 and open Show Details."
+msgstr "Ajuste o nível de registro do DarkIce de 0 a 10. Experimente 3 e clique em Mostrar Detalhes."
+
+#: tooltips.c:57
+msgid "For ALSA, try default or a stable device name such as hw:CARD=Audio,DEV=1. Use jack_auto for automatic JACK connections."
+msgstr "Para ALSA, tente default ou um nome de dispositivo estável como hw:CARD=Audio,DEV=1. Use jack_auto para conexões automáticas no JACK."
+
+#: tooltips.c:59
+msgid "Use 16 for Opus and AAC. For ALSA with Ogg Vorbis or FLAC, 24 detects the layout automatically."
+msgstr "Use 16 para Opus e AAC. Com ALSA e Ogg Vorbis ou FLAC, a opção 24 detecta o formato da amostra automaticamente."
 
 msgid "Cancel"
 msgstr "Cancelar"
@@ -408,8 +364,8 @@ msgstr "Opcional"
 msgid "Choose xaac for xHE-AAC with FDK 3. Use Constant bitrate and 16-bit input."
 msgstr "Selecione xaac para xHE-AAC com FDK 3. Use taxa de bits constante e entrada de 16 bits."
 
-msgid "DarkIce selects the format for this server."
-msgstr "O DarkIce seleciona o formato para este servidor."
+msgid "DarkSnow uses MP3 for Icecast 1 and Shoutcast."
+msgstr "O DarkSnow usa MP3 para Icecast 1 e Shoutcast."
 
 msgid "DarkIce is missing from PATH. Install it before starting a stream."
 msgstr "O DarkIce não está no PATH. Instale-o antes de iniciar a transmissão."

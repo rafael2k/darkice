@@ -109,6 +109,13 @@ static gboolean exercise(gpointer unused) {
   g_assert_nonnull(strstr(cfg, "format = flac\n"));
 
   set(combo_bitspersample, "16");
+  set(combo_icecast, "Icecast 1");
+  g_assert_true(darkice_config_store(&error));
+  g_clear_pointer(&cfg, g_free);
+  g_assert_true(g_file_get_contents(darkice_cfg, &cfg, NULL, NULL));
+  g_assert_nonnull(strstr(cfg, "[icecast-0]\n"));
+  g_assert_nonnull(strstr(cfg, "format = mp3\n"));
+
   set(combo_format, "xaac");
   set(combo_icecast, "File");
   set(entry_localdump, "/tmp/test recording.loas");

@@ -35,27 +35,26 @@
 #include <stdlib.h>
 #include <libintl.h>
 
-void set_all_tooltips(){
-
-
-  if (TOOLTIP) {
-    gtk_widget_set_tooltip_text ( entry_server, gettext("Field that indicates the name of the server.\nEg: orelha2.radiolivre.org"));
-    gtk_widget_set_tooltip_text ( entry_port, gettext("Field that indicates the server port that you'll connect.\nEg: 8000"));
-    gtk_widget_set_tooltip_text ( entry_mountpoint, gettext("Field that indicates the mount point for the stream.\nEg: radio_x.ogg\n Remember to put a \".ogg\" at the end of the mountpoint if you want to use ogg/vorbis!"));
-    gtk_widget_set_tooltip_text ( entry_pass, gettext("Field that indicates the password for the stream, provided by the server administrator."));
-    gtk_widget_set_tooltip_text ( entry_remotedump, gettext("Field that indicates the file \
-the IceCast server should dump the contents of this stream on its side (server side).\nEg: remote_file_name.mp3"));
-    gtk_widget_set_tooltip_text ( entry_localdump, gettext("Field that indicates the file where \
-the same data sent to the stream will be dumped.\nEg: local_file_name.mp3"));
-    gtk_widget_set_tooltip_text ( checkbutton_adddate, gettext("If you want to automatically \
-insert a date string in the localDumpFile name, check this option."));
-    gtk_widget_set_tooltip_text ( combo_verbosity, gettext("Field that indicates the verbosity level of darkice.\nUse a value greater than 0 if you want more information in 'Details Window'."));
-    gtk_widget_set_tooltip_text ( combo_device, gettext("For OSS DSP audio \
-device to record from, use /dev/dsp_ (eg. /dev/dsp), for ALSA, use hw:_,_ (eg. hw:0,0), and to create an \
-unconnected input \
-port in jack, use 'jack', or use 'jack_auto' to automatically make Jack connect \
-to the first source. (if you choose jack you must set the samplerate to the same jack samplerate!)"));
-
-  }
-    
+void set_all_tooltips(void) {
+  if (!TOOLTIP) return;
+  gtk_widget_set_tooltip_text(entry_server,
+      gettext("Enter a hostname or address without a port or path. For TLS, use the name on the certificate."));
+  gtk_widget_set_tooltip_text(entry_port,
+      gettext("Enter the source port. For Icecast 2 (TLS), use the TLS source port."));
+  gtk_widget_set_tooltip_text(entry_mountpoint,
+      gettext("Enter a mount point such as radio.opus, radio.ogg or radio.loas."));
+  gtk_widget_set_tooltip_text(entry_pass,
+      gettext("Use the source password. Saved profiles contain this password in plain text."));
+  gtk_widget_set_tooltip_text(entry_remotedump,
+      gettext("Optional recording path on an Icecast 1 server."));
+  gtk_widget_set_tooltip_text(entry_localdump,
+      gettext("Choose a recording path for File or save a copy of the outgoing stream. An existing file may be overwritten."));
+  gtk_widget_set_tooltip_text(checkbutton_adddate,
+      gettext("Insert the local date and time before the file extension."));
+  gtk_widget_set_tooltip_text(combo_verbosity,
+      gettext("Set the DarkIce log level from 0 to 10. Try 3 and open Show Details."));
+  gtk_widget_set_tooltip_text(combo_device,
+      gettext("For ALSA, try default or a stable device name such as hw:CARD=Audio,DEV=1. Use jack_auto for automatic JACK connections."));
+  gtk_widget_set_tooltip_text(combo_bitspersample,
+      gettext("Use 16 for Opus and AAC. For ALSA with Ogg Vorbis or FLAC, 24 detects the layout automatically."));
 }
