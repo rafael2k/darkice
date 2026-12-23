@@ -259,6 +259,7 @@ AS_IF(test -n "$SRC_LIBS",
 AM_CONDITIONAL(HAVE_SRC_LIB, test -n "${SRC_LIBS}")
 
 AC_PATH_PROG([PYTHON3], [python3])
+AM_CONDITIONAL([TEST_OPUS], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" && test -n "$OPUS_LIBS"])
 AM_CONDITIONAL([TEST_AAC], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
     test -n "$FAAC_LIBS$FDKAAC_LIBS$FDKXHEAAC_LIBS"])
 dnl-----------------------------------------------------------------------------

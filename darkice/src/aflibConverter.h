@@ -224,6 +224,7 @@ bool    largeFilter;
 bool    linearInterp;
 short  ** _II;
 short  ** _JJ;
+unsigned int framecount;  /* frames previously read by this converter */
 unsigned int _Time;
 double  _factor;
 int     _nChans;

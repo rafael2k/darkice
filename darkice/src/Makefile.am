@@ -120,8 +120,13 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverterLargeFilter.h\
                         aflibConverterSmallFilter.h
 
-EXTRA_DIST = test-aac.py
+EXTRA_DIST = test-aac.py test-opus.py
+TESTS =
+TEST_EXTENSIONS = .py
+PY_LOG_COMPILER = $(PYTHON3)
 if TEST_AAC
-TESTS = test-aac.py
-LOG_COMPILER = $(PYTHON3)
+TESTS += test-aac.py
+endif
+if TEST_OPUS
+TESTS += test-opus.py
 endif

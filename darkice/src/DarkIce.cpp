@@ -716,7 +716,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
                                                bitrate,
                                                quality,
                                                sampleRate,
-                                               dsp->getChannel(),
+                                               channel,
                                                maxBitrate);
 
 #endif // HAVE_OPUS_LIB
@@ -1182,14 +1182,15 @@ DarkIce :: configFileCast (  const Config      & config )
                                 "thus can't Ogg Opus stream: ",
                                 stream);
 #else
+                str = cs->get("channel");
                 audioOuts[u].encoder = new OpusLibEncoder(
                                                     audioOuts[u].server.get(),
                                                     dsp.get(),
                                                     bitrateMode,
                                                     bitrate,
                                                     quality,
-                                                    dsp->getSampleRate(),
-                                                    dsp->getChannel() );
+                                                    sampleRate,
+                                                    str ? Util::strToL(str) : dsp->getChannel() );
 #endif // HAVE_OPUS_LIB
         } else if ( Util::strEq( format, "aac") ) {
 #ifndef HAVE_FAAC_LIB
