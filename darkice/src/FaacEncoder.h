@@ -43,6 +43,7 @@
 #ifdef HAVE_FAAC_LIB
 #include <faac.h>
 #include <cstring>
+#include <vector>
 #else
 #error configure with faac
 #endif
@@ -111,7 +112,10 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
          *  Lowpass filter. Sound frequency in Hz, from where up the
          *  input is cut.
          */
-        int                             lowpass;
+        int                         lowpass;
+        std::vector<unsigned char>  output;
+
+        int encode(short *pcm, unsigned int count);
 
         /**
          *  Resample ratio
@@ -145,6 +149,10 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
         {
             this->faacOpen        = false;
             this->lowpass         = lowpass;
+            resampledOffset       = 0;
+#ifdef HAVE_SRC_LIB
+            converterData.data_in = 0;
+#endif
 
             if ( getInBitsPerSample() != 16 && getInBitsPerSample() != 8 ) {
                 throw Exception( __FILE__, __LINE__,
@@ -369,7 +377,11 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
         ~FaacEncoder ( void )                            
         {
             if ( isOpen() ) {
-                close();
+                try {
+                    close();
+                } catch (const Exception &e) {
+                    reportEvent(1, "Error closing FAAC encoder", e.getDescription());
+                }
             }
             strip();
         }

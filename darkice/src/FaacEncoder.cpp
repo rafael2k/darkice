@@ -36,7 +36,7 @@
 // compile the whole file only if faac support configured in
 #ifdef HAVE_FAAC_LIB
 
-
+#include <algorithm>
 
 #include "Exception.h"
 #include "Util.h"
@@ -54,28 +54,31 @@
 static const char fileid[] = "$Id$";
 
 
-/* ===============================================  local function prototypes */
-
-#if FAAC_VERSION_MAJOR >= 1
-/*------------------------------------------------------------------------------
- *  Map the removed faacEnc* calls used below onto the faac >= 2.0 API
- *----------------------------------------------------------------------------*/
-static int
-faacEncEncode( faac_encoder   * encoder,
-               int32_t        * inputBuffer,
-               unsigned int     samplesInput,
-               unsigned char  * outputBuffer,
-               unsigned int     bufferSize )
+// Keep legacy FAAC and the status-based FAAC 2+ API behind one frame writer.
+int
+FaacEncoder :: encode(short *pcm, unsigned int count)
 {
-    uint32_t    bytesWritten = 0;
-
-    if ( faac_encoder_encode( encoder, inputBuffer, samplesInput,
-                              outputBuffer, bufferSize, &bytesWritten) < 0 ) {
-        return -1;
+#if FAAC_VERSION_MAJOR >= 1
+    uint32_t bytes = 0;
+    faac_status status = faac_encoder_encode(encoderHandle, pcm, count,
+                                             output.data(), output.size(), &bytes);
+    if (status < 0) {
+        throw Exception(__FILE__, __LINE__, "FAAC encoding failed: ", faac_strerror(status));
     }
-    return (int) bytesWritten;
+#else
+    int bytes = faacEncEncode(encoderHandle, reinterpret_cast<int32_t *>(pcm),
+                              count, output.data(), output.size());
+    if (bytes < 0) {
+        throw Exception(__FILE__, __LINE__, "FAAC encoding failed", bytes);
+    }
+#endif
+    if (bytes > 0 && getSink()->write(output.data(), bytes) != (unsigned int) bytes) {
+        throw Exception(__FILE__, __LINE__, "incomplete FAAC frame write");
+    }
+    return bytes;
 }
 
+#if FAAC_VERSION_MAJOR >= 1
 static void
 faacEncClose( faac_encoder * encoder )
 {
@@ -97,14 +100,8 @@ FaacEncoder :: open ( void )
         close();
     }
 
-    // open the underlying sink
-    if ( !getSink()->open() ) {
-        throw Exception( __FILE__, __LINE__,
-                         "faac lib opening underlying sink error");
-    }
-
 #if FAAC_VERSION_MAJOR >= 1
-    faac_library_info     libInfo;
+    faac_library_info     libInfo = {};
 
     libInfo.struct_size = sizeof(libInfo);
     if ( faac_get_library_info( &libInfo) == FAAC_OK ) {
@@ -120,48 +117,27 @@ FaacEncoder :: open ( void )
     if ( (status = faac_params_init( &params)) < 0 ) {
 #endif
         throw Exception(__FILE__, __LINE__,
-                        "error initializing faac parameters",
+                        "error initializing faac parameters: ",
                         faac_strerror(status));
     }
 
+    params.sample_rate   = getOutSampleRate();
+    params.input_format  = FAAC_INPUT_16BIT;
+    params.bandwidth     = (uint32_t) lowpass;
 #ifdef FAAC_MAX_PEAK_BIT_RATE
-    // faac ABI 3: renamed fields, whole-stream bit_rate, explicit rate control
-    params.sample_rate    = getOutSampleRate();
-    params.channels       = getInChannel();
-    params.object_type    = FAAC_OBJ_AUTO;           // LC or HE-AAC, by bit rate
-    params.input_format   = FAAC_INPUT_16BIT;
-    params.bandwidth      = (uint32_t) lowpass;
-
-    switch ( getOutBitrateMode() ) {
-        case vbr: {
-            double  q = getOutQuality() * 1000.0;
-
-            if ( q < 1.0 ) {
-                q = 1.0;
-            } else if ( q > 5000.0 ) {
-                q = 5000.0;
-            }
-            params.rate_control = FAAC_RC_VBR;
-            params.bit_rate     = 0;
-            params.quality      = (uint32_t) q;
-            break;
-        }
-
-        case cbr:
-            params.rate_control = FAAC_RC_CBR;
-            params.bit_rate     = getOutBitrate() * 1000;
-            params.quality      = 0;
-            break;
-
-        case abr:
-        default:
-            params.rate_control = FAAC_RC_ABR;
-            params.bit_rate     = getOutBitrate() * 1000;
-            params.quality      = 0;
-            break;
+    // The ABI 3 field renames landed after the version bump.
+    params.channels      = getInChannel();
+    params.object_type   = FAAC_OBJ_LC;
+    if (getOutBitrateMode() == vbr) {
+        params.rate_control = FAAC_RC_VBR;
+        params.bit_rate     = 0;
+        params.quality      = std::max(1, int(getOutQuality() * 1000));
+    } else {
+        params.rate_control = getOutBitrateMode() == cbr ? FAAC_RC_CBR : FAAC_RC_ABR;
+        params.bit_rate     = getOutBitrate() * 1000; // whole stream
+        params.quality      = 0;
     }
 #else
-    params.sample_rate   = getOutSampleRate();
     params.num_channels  = getInChannel();
     params.object_type   = FAAC_OBJ_LOW;
     params.mpeg_version  = FAAC_MPEG2;
@@ -170,25 +146,28 @@ FaacEncoder :: open ( void )
     params.use_lfe       = false;
     params.joint_mode    = FAAC_JOINT_MS;
     params.bit_rate      = getOutBitrate() * 1000 / getOutChannel();
-    params.bandwidth     = (uint32_t) lowpass;
     params.quant_quality = (uint32_t) (getOutQuality() * 1000.0);
     params.output_format = FAAC_STREAM_ADTS;
-    params.input_format  = FAAC_INPUT_16BIT;
 #endif // FAAC_MAX_PEAK_BIT_RATE
 
     if ( (status = faac_encoder_open( &params, &encoderHandle)) < 0 ) {
         throw Exception(__FILE__, __LINE__,
-                        "error configuring faac library",
+                        "error configuring faac library: ",
                         faac_strerror(status));
     }
 
-    faac_encoder_info     encInfo;
+    faac_encoder_info     encInfo = {};
 
     encInfo.struct_size = sizeof(encInfo);
     if ( (status = faac_encoder_get_info( encoderHandle, &encInfo)) < 0 ) {
+        faacEncClose(encoderHandle);
         throw Exception(__FILE__, __LINE__,
-                        "error querying faac encoder properties",
+                        "error querying faac encoder properties: ",
                         faac_strerror(status));
+    }
+    if (encInfo.object_type != params.object_type) {
+        faacEncClose(encoderHandle);
+        throw Exception(__FILE__, __LINE__, "FAAC could not select the requested AAC profile");
     }
     inputSamples   = encInfo.frame_samples * getInChannel();
     maxOutputBytes = encInfo.max_output_bytes;
@@ -202,6 +181,10 @@ FaacEncoder :: open ( void )
                                 getInChannel(),
                                 &inputSamples,
                                 &maxOutputBytes);
+
+    if (!encoderHandle) {
+        throw Exception(__FILE__, __LINE__, "error opening faac encoder");
+    }
 
     faacEncConfiguration      * faacConfig;
 
@@ -220,23 +203,33 @@ FaacEncoder :: open ( void )
     faacConfig->inputFormat   = FAAC_INPUT_16BIT;
 
     if (!faacEncSetConfiguration(encoderHandle, faacConfig)) {
+        faacEncClose(encoderHandle);
         throw Exception(__FILE__, __LINE__,
                         "error configuring faac library");
     }
 #endif // FAAC_VERSION_MAJOR >= 1
 
-    // initialize the resampling coverter if needed
+    try {
+        output.resize(maxOutputBytes);
+        if (!getSink()->open()) {
+            throw Exception(__FILE__, __LINE__, "faac lib opening underlying sink error");
+        }
+    } catch (...) {
+        faacEncClose(encoderHandle);
+        throw;
+    }
+
+    // initialize the resampling converter if needed
     if ( converter ) {
 
 #ifdef HAVE_SRC_LIB
+        delete[] converterData.data_in;
+        src_reset(converter);
         converterData.input_frames   = 4096/((getInBitsPerSample() / 8) * getInChannel());
         converterData.data_in        = new float[converterData.input_frames*getInChannel()];
         converterData.output_frames  = (int) (converterData.input_frames * resampleRatio + 1);
-        if ((int) inputSamples >  getInChannel() * converterData.output_frames) {
-            resampledOffset       = new float[2 * inputSamples];
-        } else {
-            resampledOffset       = new float[2 * getInChannel() * converterData.input_frames];
-        }
+        delete[] resampledOffset;
+        resampledOffset = new float[inputSamples + getInChannel() * converterData.output_frames];
         converterData.src_ratio      = resampleRatio;
         converterData.end_of_input   = 0;
 #else
@@ -245,6 +238,7 @@ FaacEncoder :: open ( void )
 	int         outCount = 2 * getInChannel() * (inputSamples + 1);
         if (resampleRatio > 1)
 	    outCount = (int) (outCount * resampleRatio);        
+        delete[] resampledOffset;
         resampledOffset = new short int[outCount];
 #endif
         resampledOffsetSize = 0;
@@ -273,11 +267,8 @@ FaacEncoder :: write (  const void    * buf,
     unsigned char * b                = (unsigned char*) buf;
     unsigned int    processed        = len - (len % sampleSize);
     unsigned int    nSamples         = processed / sampleSize;
-    unsigned char * faacBuf          = new unsigned char[maxOutputBytes];
     int             samples          = (int) nSamples * channels;
     int             processedSamples = 0;
-
-
 
     if ( converter ) {
         unsigned int         converted;
@@ -304,25 +295,14 @@ FaacEncoder :: write (  const void    * buf,
 
         // encode samples (if enough)
         while(resampledOffsetSize - processedSamples >= inputSamples/channels) {
-            int outputBytes;
 #ifdef HAVE_SRC_LIB
-            short *shortData = new short[inputSamples];
-            src_float_to_short_array(resampledOffset + (processedSamples * channels),
-                                     shortData, inputSamples) ;
-            outputBytes = faacEncEncode(encoderHandle,
-                                       (int32_t*) shortData,
-                                        inputSamples,
-                                        faacBuf,
-                                        maxOutputBytes);
-            delete [] shortData;
+            std::vector<short> pcm(inputSamples);
+            src_float_to_short_array(resampledOffset + processedSamples * channels,
+                                     pcm.data(), inputSamples);
+            encode(pcm.data(), inputSamples);
 #else
-            outputBytes = faacEncEncode(encoderHandle,
-                                       (int32_t*) &resampledOffset[processedSamples*channels],
-                                        inputSamples,
-                                        faacBuf,
-                                        maxOutputBytes);
+            encode(resampledOffset + processedSamples * channels, inputSamples);
 #endif
-            getSink()->write(faacBuf, outputBytes);
             processedSamples+=inputSamples/channels;
         }
 
@@ -339,26 +319,24 @@ FaacEncoder :: write (  const void    * buf,
 #endif
         }
     } else {
+        std::vector<short> converted;
+        short *pcm = reinterpret_cast<short *>(b);
+        if (bitsPerSample == 8) {
+            converted.resize(samples);
+            for (int i = 0; i < samples; ++i) {
+                converted[i] = (int(b[i]) - 128) * 256;
+            }
+            pcm = converted.data();
+        }
         while (processedSamples < samples) {
-            int     outputBytes;
-            int     inSamples = samples - processedSamples < (int) inputSamples
-                              ? samples - processedSamples
-                              : inputSamples;
-
-            outputBytes = faacEncEncode(encoderHandle,
-                                       (int32_t*) (b + processedSamples/sampleSize),
-                                        inSamples,
-                                        faacBuf,
-                                        maxOutputBytes);
-            getSink()->write(faacBuf, outputBytes);
-
+            int inSamples = samples - processedSamples < (int) inputSamples
+                          ? samples - processedSamples : inputSamples;
+            encode(pcm + processedSamples, inSamples);
             processedSamples += inSamples;
         }
     }
 
-    delete[] faacBuf;
-
-    return samples * sampleSize;
+    return processed;
 }
 
 
@@ -384,10 +362,27 @@ void
 FaacEncoder :: close ( void )                           
 {
     if ( isOpen() ) {
-        flush();
-        faacEncClose(encoderHandle);
         faacOpen = false;
-
+        try {
+            if (converter && resampledOffsetSize) {
+                unsigned int count = resampledOffsetSize * getInChannel();
+#ifdef HAVE_SRC_LIB
+                std::vector<short> pcm(count);
+                src_float_to_short_array(resampledOffset, pcm.data(), count);
+                encode(pcm.data(), count);
+#else
+                encode(resampledOffset, count);
+#endif
+            }
+            // Both APIs return zero once all delayed frames have been emitted.
+            while (encode(nullptr, 0) > 0) {}
+            getSink()->flush();
+        } catch (...) {
+            faacEncClose(encoderHandle);
+            getSink()->close();
+            throw;
+        }
+        faacEncClose(encoderHandle);
         getSink()->close();
     }
 }
