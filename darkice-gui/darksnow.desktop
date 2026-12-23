@@ -2,6 +2,8 @@
 Version=1.0
 Type=Application
 Name=DarkSnow
-Comment=GUI front-end for DarkICE
+Comment=Configure and start DarkIce audio streams
 Exec=darksnow
 Icon=darksnow
+Terminal=false
+Categories=AudioVideo;Audio;

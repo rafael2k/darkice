@@ -17,315 +17,192 @@
  *
  */
 
-#include <stdio.h>
-#include <unistd.h>
-#include <stdlib.h>
-#include <string.h>
-#include <libintl.h>
-
-#ifndef __GTK_H__
-#include <gtk/gtk.h>
-#endif
-
 #include "global.h"
-
-#include "constants.h"
-
 #include "config_files.h"
+#include <string.h>
 
-gboolean darksnow_config_store(char opt, char *save_path) {
-  int i;
-  char mp[128];
-  char *server;
-  char *port;
-  char *mountpoint;
-  char *pass;
-  char *remotedump;
-  char *localdump;
-  char *radioname;
-  char adddate;
-  char *description;
-  char *url;
-  char *genre;
-  char *icecast;
-  char *format;
-  char *bitrate;
-  char *bitratemode;
-  char *samplerate;
-  char *quality;
-  char *bitspersample;
-  char *channel;
-  char *buffersize;
-  char *device;
-  char *public;
-  char *verbosity;
+/* Keep the legacy key names and write order. Values may be empty or contain '='. */
+static const struct {
+  const char *key;
+  GtkWidget **widget;
+} fields[] = {
+  {"server", &entry_server}, {"port", &entry_port},
+  {"mountpoint", &entry_mountpoint}, {"pass", &entry_pass},
+  {"radioname", &entry_radioname}, {"description", &entry_description},
+  {"url", &entry_url}, {"genre", &entry_genre},
+  {"icecast", &combo_icecast}, {"format", &combo_format},
+  {"bitrate", &combo_bitrate}, {"bitratemode", &combo_bitratemode},
+  {"samplerate", &combo_samplerate}, {"quality", &combo_quality},
+  {"bitspersample", &combo_bitspersample}, {"channel", &combo_channel},
+  {"buffersize", &combo_buffersize}, {"device", &combo_device},
+  {"public", &combo_public}, {"verbosity", &combo_verbosity},
+  {"remotedump", &entry_remotedump}, {"localdump", &entry_localdump}
+};
 
-  FILE *f_darksnow_cfg;
-  
-  /* Entry inputs */
-  server = (char *) gtk_entry_get_text ( (GtkEntry *) entry_server);
-  port = (char *) gtk_entry_get_text (( GtkEntry *) entry_port);
-  mountpoint = (char *) gtk_entry_get_text ( (GtkEntry *) entry_mountpoint);
-  pass = (char *) gtk_entry_get_text ( (GtkEntry *) entry_pass);
-  radioname = (char *) gtk_entry_get_text ( (GtkEntry *) entry_radioname);
-  description = (char *) gtk_entry_get_text ( (GtkEntry *) entry_description);
-  url = (char *) gtk_entry_get_text ( (GtkEntry *) entry_url);
-  genre = (char *) gtk_entry_get_text ( (GtkEntry *) entry_genre);
-  remotedump = (char *) gtk_entry_get_text ( (GtkEntry *) entry_remotedump);
-  localdump = (char *) gtk_entry_get_text ( (GtkEntry *) entry_localdump);
-  
-  adddate = (char) (gtk_toggle_button_get_active ( GTK_TOGGLE_BUTTON (checkbutton_adddate) ))? '1': '0';
-  
-  /* Combo box inputs */
-  icecast = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_icecast));
-  format = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_format));
-  bitrate = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_bitrate));
-  bitratemode = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_bitratemode));
-  samplerate = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_samplerate));
-  quality = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_quality));
-  bitspersample = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_bitspersample));
-  channel = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_channel));
-  buffersize = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_buffersize));
-  device = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_device));
-  public = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_public));
-  verbosity = gtk_combo_box_text_get_active_text  ( GTK_COMBO_BOX_TEXT(combo_verbosity));
-  
+static GtkEntry *field_entry(GtkWidget *widget) {
+  if (GTK_IS_COMBO_BOX(widget))
+    widget = gtk_bin_get_child(GTK_BIN(widget));
+  return GTK_ENTRY(widget);
+}
 
-  if (!( f_darksnow_cfg = (opt != 0)? fopen(darksnow_cfg, "w") : fopen(save_path, "w"))) {
-      printf("Error: Cannot open %s\n", (opt != 0)? darksnow_cfg: save_path);
-      return FALSE;
+const char *field_text(GtkWidget *widget) {
+  return gtk_entry_get_text(field_entry(widget));
+}
+
+static gboolean invalid(GError **error, const char *message) {
+  g_set_error_literal(error, G_FILE_ERROR, G_FILE_ERROR_INVAL, message);
+  return FALSE;
+}
+
+gboolean darksnow_config_load(const char *path, GError **error) {
+  g_autofree char *data = NULL;
+  gsize length;
+  if (!g_file_get_contents(path, &data, &length, error))
+    return FALSE;
+  if (!g_utf8_validate(data, length, NULL))
+    return invalid(error, gettext("The configuration must be UTF-8 text."));
+
+  g_auto(GStrv) lines = g_strsplit(data, "\n", -1);
+  g_autoptr(GHashTable) values = g_hash_table_new(g_str_hash, g_str_equal);
+  for (char **line = lines; *line; line++) {
+    gsize len = strlen(*line);
+    if (len && (*line)[len - 1] == '\r') (*line)[len - 1] = '\0';
+    if (!**line || **line == '#') continue;
+    char *value = strchr(*line, '=');
+    if (!value || strchr(*line, '\r'))
+      return invalid(error, gettext("Invalid DarkSnow configuration."));
+    *value++ = '\0';
+    g_hash_table_insert(values, g_strstrip(*line), value);
   }
-
-  /* for compatibility issues, mountpoint can start with slash */
-  i = 0;
-  while( mountpoint[i] == ' ' || mountpoint[i] == '/' ) i++;
-  strcpy (mp, mountpoint+i);
-  
-
-  /* Entry writes */
-  fprintf (f_darksnow_cfg, "server=%s\n", server);
-  fprintf (f_darksnow_cfg, "port=%s\n", port);
-  fprintf (f_darksnow_cfg, "mountpoint=%s\n", mp);
-  fprintf (f_darksnow_cfg, "pass=%s\n", pass);
-  fprintf (f_darksnow_cfg, "radioname=%s\n", radioname);
-  fprintf (f_darksnow_cfg, "description=%s\n", description);
-  fprintf (f_darksnow_cfg, "url=%s\n", url);
-  fprintf (f_darksnow_cfg, "genre=%s\n", genre);
-  fprintf (f_darksnow_cfg, "icecast=%s\n", icecast);
-  fprintf (f_darksnow_cfg, "format=%s\n", format);
-  fprintf (f_darksnow_cfg, "bitrate=%s\n", bitrate);
-  fprintf (f_darksnow_cfg, "bitratemode=%s\n", bitratemode);
-  fprintf (f_darksnow_cfg, "samplerate=%s\n", samplerate);
-  fprintf (f_darksnow_cfg, "quality=%s\n", quality);
-  fprintf (f_darksnow_cfg, "bitspersample=%s\n", bitspersample);
-  fprintf (f_darksnow_cfg, "channel=%s\n", channel);
-  fprintf (f_darksnow_cfg, "buffersize=%s\n", buffersize);
-  fprintf (f_darksnow_cfg, "device=%s\n", device);
-  fprintf (f_darksnow_cfg, "public=%s\n", public);
-  fprintf (f_darksnow_cfg, "verbosity=%s\n", verbosity);
-  fprintf (f_darksnow_cfg, "remotedump=%s\n", remotedump);
-  fprintf (f_darksnow_cfg, "localdump=%s\n", localdump);
-  fprintf (f_darksnow_cfg, "adddate=%c\n", adddate);
-
-  fclose (f_darksnow_cfg);
-  
+  /* Validate before changing the form. Older files lack the dump options. */
+  for (guint i = 0; i < G_N_ELEMENTS(fields); i++) {
+    if (!g_hash_table_contains(values, fields[i].key) &&
+        *fields[i].widget != entry_remotedump && *fields[i].widget != entry_localdump)
+      return invalid(error, gettext("Incomplete DarkSnow configuration."));
+  }
+  for (guint i = 0; i < G_N_ELEMENTS(fields); i++) {
+    const char *value = g_hash_table_lookup(values, fields[i].key);
+    gtk_entry_set_text(field_entry(*fields[i].widget), value ? value : "");
+  }
+  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(checkbutton_adddate),
+      g_strcmp0(g_hash_table_lookup(values, "adddate"), "1") == 0);
   return TRUE;
 }
 
-gboolean darksnow2darkice_cfg() {
-  FILE *f_darksnow_cfg;
-  FILE *f_darkice_cfg;
-  char destination = 0;
-  int i;
+static gboolean save(const char *path, GString *data, GError **error) {
+  /* Both files may contain the station password. */
+  g_autoptr(GFile) file = g_file_new_for_path(path);
+  return g_file_replace_contents(file, data->str, data->len, NULL, FALSE,
+      G_FILE_CREATE_PRIVATE | G_FILE_CREATE_REPLACE_DESTINATION, NULL, NULL, error);
+}
 
-  /* strings section */
-  char foo[256] = {0};
-  char server[256] = {0};
-  char port[128] = {0};
-  char mountpoint[128] = {0};
-  char pass[128] = {0};
-  char remotedump[256] = {0};
-  char localdump[256] = {0};
-  char adddate;
-  char radioname[128] = {0};
-  char description[256] = {0};
-  char url[256] = {0};
-  char genre[128] = {0};
-  char icecast[128] = {0};
-  char format[128] = {0};
-  char bitrate[128] = {0};
-  char bitratemode[128] = {0};
-  char samplerate[128] = {0};
-  char quality[128] = {0};
-  char bitspersample[128] = {0};
-  char channel[128] = {0};
-  char buffersize[128] = {0};
-  char device[128] = {0};
-  char public[128] = {0};
-
-  if (!(f_darksnow_cfg = fopen(darksnow_cfg, "r"))) {
-    printf("Error: Cannot open %s\n", darksnow_cfg);
-    exit (-1);
+static gboolean valid_fields(GError **error) {
+  for (guint i = 0; i < G_N_ELEMENTS(fields); i++) {
+    const char *value = field_text(*fields[i].widget);
+    if (strpbrk(value, "\r\n"))
+      return invalid(error, gettext("Each field must fit on one line."));
   }
-
-  if (!(f_darkice_cfg = fopen(darkice_cfg, "w"))) {
-    printf("Error: Cannot open %s\n", darkice_cfg);
-    exit (-1);
-  }
-  
-  /* read de configuration from darksnow config file */
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, server);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, port);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, mountpoint);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, pass);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, radioname);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, description);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, url);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, genre);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, icecast);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, format);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, bitrate);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, bitratemode);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, samplerate);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, quality);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, bitspersample);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, channel);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, buffersize);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, device);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, public);
-  fscanf(f_darksnow_cfg, "%*[^=]=%*[^\n]\n"); /* the verbosity level is not needed */ 
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, remotedump);
-  fscanf(f_darksnow_cfg, "%[^=]=%[^\n]\n", foo, localdump);
-  fscanf(f_darksnow_cfg, "%[^=]=%c\n", foo, &adddate);
-
-  /* set destination flag - 0-> icecast1, 1->icecast2, 2->shoutcast, 3->file */
-  if (!strcmp("Icecast 1", icecast)) 
-    destination = 0;
-  else if (!strcmp("Icecast 2", icecast))
-    destination = 1;
-  else if (!strcmp("Shoutcast", icecast))
-    destination = 2;
-  /* File output support not yet codded */
-  else if (!strcmp("File", icecast))
-    destination = 3;
-
-  /* write the config file for darkice */
-
-  /* the reader of the config file */
-  fprintf(f_darkice_cfg, "[general]");
-  fprintf(f_darkice_cfg, "\nduration = ");  
-  fprintf(f_darkice_cfg, "0");        /*  duration of encoding, in seconds. 0 means forever */
-  fprintf(f_darkice_cfg, "\nbufferSecs = ");
-  fprintf(f_darkice_cfg, "%s", buffersize);        /* size of internal slip buffer, in seconds */
-  fprintf(f_darkice_cfg, "\n\n[input]");
-  fprintf(f_darkice_cfg, "\ndevice = ");
-  fprintf(f_darkice_cfg, "%s", device); /* OSS, ALSA, Pulse or JACK */
-  if (!strcmp(device, "pulseaudio")) {
-      fprintf(f_darkice_cfg, "\npaSourceName = default");
-  }
-  fprintf(f_darkice_cfg, "\nsampleRate = "); 
-  fprintf(f_darkice_cfg, "%s", samplerate); /* sample rate in Hz. try 11025, 22050 or 44100 */
-  fprintf(f_darkice_cfg, "\nbitsPerSample = ");
-  fprintf(f_darkice_cfg, "%s", bitspersample); /* bits per sample. try 16 */
-
-  fprintf(f_darkice_cfg, "\nchannel = "); /* channels. 1 = mono, 2 = stereo */
-  if (!strcmp(channel, "1 - Mono"))
-    fprintf(f_darkice_cfg, "1"); 
-  else
-    fprintf(f_darkice_cfg, "2");
-
-  /* destionation type */
-  switch (destination) {
-  case 0:
-    fprintf(f_darkice_cfg, "\n\n[icecast-0]"); /* icecast 1 version server */
-    break;
-  case 1:
-    fprintf(f_darkice_cfg, "\n\n[icecast2-0]"); /* icecast 2 version server */
-    break;
-  case 2:
-    fprintf(f_darkice_cfg, "\n\n[shoutcast-0]"); /* shoutcast server */ /* FIXME - not yet implemented */
-    break;
-  case 3:
-    fprintf(f_darkice_cfg, "\n\n[file-0]"); /* file output */ /* FIXME - not yet implemented */
-    break;
-  }
-
-  /* write bitratemode */
-  fprintf(f_darkice_cfg, "\nbitrateMode = ");
-  if (!strcmp(gettext("Constant"), bitratemode))
-    fprintf(f_darkice_cfg, "cbr"); /* Constant bitrate mode */
-  else 
-    if (!strcmp(gettext("Average"), bitratemode))
-      fprintf(f_darkice_cfg, "abr"); /* average bitrate mode */
-  else 
-    if (!strcmp(gettext("Variable"), bitratemode)) 
-      fprintf(f_darkice_cfg, "vbr"); /* variable bitrate mode */
-  
-
-  /* write format */
-  if (destination == 1) {
-    fprintf(f_darkice_cfg, "\nformat = ");
-    if (!strcmp( gettext("mp3"), format))
-      fprintf(f_darkice_cfg, "mp3"); 
-    else if (!strcmp( gettext("ogg/vorbis"), format))
-      fprintf(f_darkice_cfg, "vorbis"); 
-    else if (!strcmp( gettext("ogg/opus"), format))
-      fprintf(f_darkice_cfg, "opus"); 
-    else if (!strcmp( gettext("aac"), format))
-      fprintf(f_darkice_cfg, "aac");
-    else if (!strcmp( gettext("mp2"), format))
-      fprintf(f_darkice_cfg, "mp2");
-    else if (!strcmp( gettext("aacp"), format))
-      fprintf(f_darkice_cfg, "aacp");
-    else if (!strcmp( gettext("xaac"), format))
-      fprintf(f_darkice_cfg, "xaac");
-  }
-  
-  fprintf(f_darkice_cfg, "\nbitrate = ");
-  fprintf(f_darkice_cfg, "%s", bitrate); /* bitrate of the stream sent to the server */
-  fprintf(f_darkice_cfg, "\nquality = ");
-  fprintf(f_darkice_cfg, "%s", quality); /*  encoding quality */ 
-  fprintf(f_darkice_cfg, "\nserver = ");
-  fprintf(f_darkice_cfg, "%s", server);
-  fprintf(f_darkice_cfg, "\nport = ");
-  fprintf(f_darkice_cfg, "%s", port); /* port of the IceCast2 server, usually 8000 */
-  fprintf(f_darkice_cfg, "\npassword = ");
-  fprintf(f_darkice_cfg, "%s", pass); /* source password to the IceCast2 server */
-  fprintf(f_darkice_cfg, "\nmountPoint = "); 
-  fprintf(f_darkice_cfg, "%s", mountpoint);  /* mount point of this stream on the IceCast2 server */
-  fprintf(f_darkice_cfg, "\nname = "); 
-  fprintf(f_darkice_cfg, "%s", radioname); /* name of the stream */
-  fprintf(f_darkice_cfg, "\ndescription = "); 
-  fprintf(f_darkice_cfg, "%s", description); /* description of the stream */
-  fprintf(f_darkice_cfg, "\nurl = ");
-  fprintf(f_darkice_cfg, "%s", url); /* URL related to the stream */
-  fprintf(f_darkice_cfg, "\ngenre = ");
-  fprintf(f_darkice_cfg, "%s", genre); /* genre of the stream */
-  fprintf(f_darkice_cfg, "\npublic = ");
-  if (!strcmp( gettext("yes"), public))
-    fprintf(f_darkice_cfg, "yes"); /* list this stream */
-  else 
-    fprintf(f_darkice_cfg, "no"); /* do not list this stream */
-
-  for (i = 0; remotedump[i] != 0 && remotedump[i] == ' '; i++); /* set the remotedumpfile name */
-  if (remotedump[i] != 0) {
-    fprintf(f_darkice_cfg, "\nremoteDumpFile  = ");
-    fprintf(f_darkice_cfg, "%s", remotedump+i);
-  }
-
-  for (i = 0; localdump[i] != 0 && localdump[i] == ' '; i++); /* set the localdumpfile name */
-  if (localdump[i] != 0) {
-    fprintf(f_darkice_cfg, "\nlocalDumpFile  = ");
-    fprintf(f_darkice_cfg, "%s", localdump+i);
-    fprintf(f_darkice_cfg, "\nfileAddDate  = ");
-    fprintf(f_darkice_cfg, "%s", (adddate == '1')? "yes":"no");
-  }  
-
-  fprintf(f_darkice_cfg, "\n");
-
-  fclose(f_darksnow_cfg);
-  fclose(f_darkice_cfg);
-
-
   return TRUE;
+}
+
+gboolean darksnow_config_store(const char *path, GError **error) {
+  if (!valid_fields(error)) return FALSE;
+  g_autoptr(GString) data = g_string_new(NULL);
+  for (guint i = 0; i < G_N_ELEMENTS(fields); i++) {
+    g_string_append_printf(data, "%s=%s\n", fields[i].key, field_text(*fields[i].widget));
+  }
+  g_string_append_printf(data, "adddate=%d\n",
+      gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checkbutton_adddate)));
+  return save(path, data, error);
+}
+
+static const char *bitrate_mode(void) {
+  const char *mode = field_text(combo_bitratemode);
+  if (!strcmp(mode, "Constant") || !strcmp(mode, gettext("Constant")) ||
+      !strcmp(mode, "Constante") || !strcmp(mode, "cbr")) return "cbr";
+  if (!strcmp(mode, "Average") || !strcmp(mode, gettext("Average")) ||
+      !strcmp(mode, "Media") || !strcmp(mode, "abr")) return "abr";
+  if (!strcmp(mode, "Variable") || !strcmp(mode, gettext("Variable")) ||
+      !strcmp(mode, "Variavel") || !strcmp(mode, "vbr")) return "vbr";
+  return NULL;
+}
+
+gboolean darkice_config_store(GError **error) {
+  if (!valid_fields(error)) return FALSE;
+  const char *dest = field_text(combo_icecast);
+  const char *mode = bitrate_mode();
+  const char *format = field_text(combo_format);
+  const char *device = field_text(combo_device);
+  const char *channel = field_text(combo_channel);
+  const char *mount = field_text(entry_mountpoint);
+  const char *local = field_text(entry_localdump);
+  const char *remote = field_text(entry_remotedump);
+  const char *pub = field_text(combo_public);
+  const char *section;
+
+  if (!strcmp(dest, "Icecast 2")) section = "icecast2";
+  else if (!strcmp(dest, "Icecast 1")) section = "icecast";
+  else if (!strcmp(dest, "Shoutcast")) section = "shoutcast";
+  else if (!strcmp(dest, "File")) section = "file";
+  else return invalid(error, gettext("Choose a streaming destination."));
+
+  if (!mode) return invalid(error, gettext("Choose a bitrate mode."));
+  if (!strcmp(format, "ogg/vorbis")) format = "vorbis";
+  if (!strcmp(format, "ogg/opus")) format = "opus";
+  if (!strcmp(format, "xheaac")) format = "xaac";
+  gboolean use_format = !strcmp(dest, "Icecast 2") || !strcmp(dest, "File");
+  if (use_format && !strcmp(format, "xaac") && strcmp(mode, "cbr"))
+    return invalid(error, gettext("xHE-AAC requires Constant bitrate."));
+  if (strcmp(channel, "1 - Mono") && strcmp(channel, "2 - Stereo") &&
+      strcmp(channel, "1") && strcmp(channel, "2"))
+    return invalid(error, gettext("Choose mono or stereo."));
+
+  g_autoptr(GString) cfg = g_string_new("[general]\nduration = 0\n");
+  g_string_append_printf(cfg, "bufferSecs = %s\n\n[input]\ndevice = %s\n",
+                         field_text(combo_buffersize), device);
+  if (!strcmp(device, "pulseaudio"))
+    g_string_append(cfg, "paSourceName = default\n");
+  g_string_append_printf(cfg, "sampleRate = %s\nbitsPerSample = %s\nchannel = %c\n"
+                         "\n[%s-0]\nbitrateMode = %s\n",
+                         field_text(combo_samplerate), field_text(combo_bitspersample),
+                         channel[0], section, mode);
+  if (use_format)
+    g_string_append_printf(cfg, "format = %s\n", format);
+  g_string_append_printf(cfg, "bitrate = %s\nquality = %s\n",
+                         field_text(combo_bitrate), field_text(combo_quality));
+
+  if (!strcmp(dest, "File")) {
+    if (!*local) return invalid(error, gettext("Choose a local file for recording."));
+    g_string_append_printf(cfg, "fileName = %s\n", local);
+  } else {
+    mount += strspn(mount, " /");
+    if (!*field_text(entry_server) || !*field_text(entry_port) ||
+        (!*mount && strcmp(dest, "Shoutcast")))
+      return invalid(error, gettext("Enter the server, port and mount point."));
+    gboolean is_public = !strcmp(pub, "yes") || !strcmp(pub, gettext("yes")) || !strcmp(pub, "sim");
+    g_string_append_printf(cfg, "server = %s\nport = %s\npassword = %s\nmountPoint = %s\n"
+                           "name = %s\ndescription = %s\nurl = %s\ngenre = %s\npublic = %s\n",
+                           field_text(entry_server), field_text(entry_port),
+                           field_text(entry_pass), mount, field_text(entry_radioname),
+                           field_text(entry_description), field_text(entry_url),
+                           field_text(entry_genre), is_public ? "yes" : "no");
+    if (*remote) g_string_append_printf(cfg, "remoteDumpFile = %s\n", remote);
+    if (*local) g_string_append_printf(cfg, "localDumpFile = %s\n", local);
+  }
+  if (*local)
+    g_string_append_printf(cfg, "fileAddDate = %s\n",
+        gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checkbutton_adddate)) ? "yes" : "no");
+
+  /* DarkIce reads a maximum of 255 bytes per configuration line. */
+  for (const char *line = cfg->str; *line; ) {
+    gsize length = strcspn(line, "\n");
+    if (length > 255) {
+      g_set_error(error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
+                  gettext("DarkIce configuration line too long for %.*s."),
+                  (int)strcspn(line, " ="), line);
+      return FALSE;
+    }
+    line += length + 1;
+  }
+  return save(darkice_cfg, cfg, error);
 }

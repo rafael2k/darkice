@@ -1,3 +1,44 @@
-please read documentation/README.*
-por favor leia documentation/README.*
+DarkSnow is a GTK 3 desktop frontend for DarkIce. Run it as the user
+who owns your audio session, including when you use JACK.
 
+Build and run
+-------------
+
+Install a C compiler, Autoconf, Automake, pkg-config, GTK 3 development
+files (3.20 or newer), GLib 2.52 or newer, gettext and DarkIce.
+
+    ./autogen.sh
+    make
+    ./darksnow
+
+Use ./configure in a release archive. Pass --prefix=/usr to select an
+installation prefix. The default is /usr/local. Run make install to install
+the program, the desktop entry, the man page and the Portuguese translation.
+Use make check with Xvfb and xauth to run the GTK tests without audio hardware.
+
+First stream
+------------
+
+1. Enter the server, port, mount point and password under Server Options.
+   For a local recording, choose File and select a Local Dump File instead.
+2. In Audio Options, choose your input and codec. Use jack_auto to connect
+   the first JACK outputs or jack for manual connections. Match the JACK
+   sample rate and select 16 bits per sample.
+3. For xHE-AAC, use a DarkIce build with fdk-xhe-aac, choose xaac and
+   Constant bitrate, and try 32 kb/s stereo with a radio.loas mount point.
+4. Click Start Streaming. Show Details displays the encoder output.
+   The status reflects the local DarkIce process. Check the log or connect
+   a listener to confirm playback.
+
+Stop Streaming stops only the DarkIce instance launched by this window.
+File > Quit lets you keep the stream running. A new DarkSnow window cannot
+control a detached process.
+
+Configuration
+-------------
+
+DarkSnow restores the last settings from ~/.darksnow/darksnow.cfg.
+File > Open Configuration and Save Configuration work with DarkSnow's
+key=value profiles. The generated ~/.darksnow/darkice.cfg is for DarkIce.
+Both files can contain the station password in plain text. DarkSnow writes
+them with owner-only permissions.
