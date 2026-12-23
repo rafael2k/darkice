@@ -27,3 +27,6 @@ jobs:
     - name: Check staged installation
       run: make install DESTDIR="$RUNNER_TEMP/darksnow"
       working-directory: ./darkice-gui
+    - name: Build, test and install the DarkSnow source tarball
+      run: make distcheck
+      working-directory: ./darkice-gui

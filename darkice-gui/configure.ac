@@ -1,4 +1,4 @@
-AC_INIT([darksnow], [0.7.2])
+AC_INIT([darksnow], [0.8.0])
 AC_CONFIG_SRCDIR([darksnow.c])
 AC_CONFIG_HEADERS([config.h])
 

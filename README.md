@@ -7,7 +7,24 @@
 
 [Record a test clip](#record-a-test-clip) · [Stream to Icecast](#stream-to-icecast) · [Choose a codec](#choose-a-codec) · [Configuration reference](darkice/man/darkice.cfg.5)
 
-## Build on Linux
+## Download and build
+
+[DarkIce 1.7](https://github.com/rafael2k/darkice/releases/download/v1.7/darkice-1.7.tar.gz) · [DarkSnow 0.8.0](https://github.com/rafael2k/darkice/releases/download/v1.7/darksnow-0.8.0.tar.gz) · [SHA-256 checksums](https://github.com/rafael2k/darkice/releases/download/v1.7/SHA256SUMS) · [Release notes](https://github.com/rafael2k/darkice/releases/tag/v1.7)
+
+Each project tarball includes an executable `configure` script. GitHub’s automatic “Source code” downloads contain the entire repository and require the Git build steps below.
+
+For ALSA capture and Ogg Opus on Debian or Ubuntu, download the DarkIce tarball and checksums, then run
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+sudo apt install build-essential pkg-config libasound2-dev libogg-dev libopus-dev
+tar -xzf darkice-1.7.tar.gz
+(cd darkice-1.7 && ./configure --with-alsa --with-opus && make -j4)
+```
+
+The executable is `darkice-1.7/src/darkice`. Use that path in the examples below. To add the optional GUI, install `libgtk-3-dev` and `gettext`, unpack the DarkSnow tarball and run `./configure && make` in its directory. Put the DarkIce executable on your `PATH` before starting DarkSnow.
+
+## Build from Git on Linux
 
 This example uses ALSA capture and Ogg Opus. On Debian or Ubuntu, install the build tools and development libraries, then run these commands from the repository root.
 
