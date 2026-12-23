@@ -170,6 +170,16 @@ AlsaDspSource :: open ( void )
         throw Exception( __FILE__, __LINE__, "can't set access type");
     }
 
+    // A card can advertise both 24-bit layouts but support just one at
+    // the requested rate and channel count. Constrain those first.
+    const bool native24 = getBitsPerSample() == 24;
+    if (native24 &&
+        (snd_pcm_hw_params_set_channels(captureHandle, hwParams, getChannel()) < 0 ||
+         snd_pcm_hw_params_set_rate(captureHandle, hwParams, getSampleRate(), 0) < 0)) {
+        snd_pcm_hw_params_free(hwParams);
+        close();
+        throw Exception(__FILE__, __LINE__, "unsupported 24-bit channel count or sample rate");
+    }
     if (format == SND_PCM_FORMAT_UNKNOWN) {
         format = snd_pcm_hw_params_test_format(captureHandle, hwParams, SND_PCM_FORMAT_S24_LE) == 0
                ? SND_PCM_FORMAT_S24_LE : SND_PCM_FORMAT_S24_3LE;
@@ -181,14 +191,16 @@ AlsaDspSource :: open ( void )
     }
 
     u = getSampleRate();
-    if (snd_pcm_hw_params_set_rate_near(captureHandle, hwParams, &u, 0) < 0) {
+    if (!native24 &&
+        snd_pcm_hw_params_set_rate_near(captureHandle, hwParams, &u, 0) < 0) {
         snd_pcm_hw_params_free(hwParams);
         close();
         throw Exception( __FILE__, __LINE__, "can't set sample rate", u);
     }
 
     u = getChannel();
-    if (snd_pcm_hw_params_set_channels(captureHandle, hwParams, u) < 0) {
+    if (!native24 &&
+        snd_pcm_hw_params_set_channels(captureHandle, hwParams, u) < 0) {
         snd_pcm_hw_params_free(hwParams);
         close();
         throw Exception( __FILE__, __LINE__, "can't set channels", u);
