@@ -22,10 +22,15 @@ First stream
 ------------
 
 1. Enter the server, port, mount point and password under Server Options.
-   For a local recording, choose File and select a Local Dump File instead.
+   Choose Icecast 2 (TLS) for a TLS-enabled source listener and enter its
+   TLS port. This needs a TLS-capable DarkIce build and a certificate
+   trusted by your system. For a local recording, choose File and select
+   a Local Dump File instead.
 2. In Audio Options, choose your input and codec. Use jack_auto to connect
    the first JACK outputs or jack for manual connections. Match the JACK
-   sample rate and select 16 bits per sample.
+   sample rate and select 16 bits per sample. For native 24-bit ALSA
+   capture, choose 24 to detect the layout or select S24_LE or S24_3LE
+   explicitly. Use ogg/vorbis or ogg/flac for these inputs.
 3. For xHE-AAC, use a DarkIce build with fdk-xhe-aac, choose xaac and
    Constant bitrate, and try 32 kb/s stereo with a radio.loas mount point.
 4. Click Start Streaming. Show Details displays the encoder output.

@@ -465,3 +465,6 @@ msgstr "Transmita áudio ao vivo ou grave em arquivo com o DarkIce."
 
 msgid "DarkSnow on GitHub"
 msgstr "DarkSnow no GitHub"
+
+msgid "For 24-bit input, choose ALSA and Ogg Vorbis or Ogg FLAC."
+msgstr "Para entrada de 24 bits, escolha ALSA e Ogg Vorbis ou Ogg FLAC."
