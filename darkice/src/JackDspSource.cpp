@@ -424,7 +424,9 @@ JackDspSource :: close ( void )
         return;
     }
 
-    for(i = 0; i < getChannel(); i++) {
+    // Wait for the process callback before releasing its ports and buffers.
+    jack_deactivate(client);
+    for(i = 0; i < getChannel() && i < 2; i++) {
         // Close the port for channel
         if ( ports[i] ) {
             jack_port_unregister( client, ports[i] );
@@ -465,25 +467,16 @@ JackDspSource :: process_callback( jack_nframes_t nframes, void *arg )
         return 0;
     }
     
-    /* copy data to ringbuffer; one per channel */
-    for (c=0; c < self->getChannel(); c++) {
-      /* check space */
-        size_t len;
+    // Drop a whole period on overflow. Advancing the write pointer without
+    // writing samples would expose stale data and desynchronise the channels.
+    for (c = 0; c < self->getChannel(); ++c) {
         if (jack_ringbuffer_write_space(self->rb[c]) < to_write) {
-            /* buffer is overflowing, skip the incoming data */
-            jack_ringbuffer_write_advance(self->rb[c], to_write); 
-            /* prevent blocking the ring buffer by updating internal pointers 
-             * jack will now not terminate on xruns
-             */
-            Reporter::reportEvent( 1, "ring buffer full, skipping data");
-            /* We do not return error to jack callback handler and keep going */
-        } else {
-            /* buffer has space, put data into ringbuffer */
-            len = jack_ringbuffer_write(self->rb[c], (char *) jack_port_get_buffer(
-                    self->ports[c], nframes), to_write);
-            if (len != to_write) 
-                Reporter::reportEvent( 1, "failed to write to ring buffer (can not happen)");
+            return 0;
         }
+    }
+    for (c = 0; c < self->getChannel(); ++c) {
+        jack_ringbuffer_write(self->rb[c], (char *) jack_port_get_buffer(
+                              self->ports[c], nframes), to_write);
     }
 
     // Success

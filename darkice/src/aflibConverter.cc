@@ -242,7 +242,6 @@ aflibConverter::readData(
          bool  init_count) 
 {
    int    i, Nsamps, c;
-   static unsigned int framecount;  /* frames previously read */
    short *ptr;
 
    if (init_count == TRUE)

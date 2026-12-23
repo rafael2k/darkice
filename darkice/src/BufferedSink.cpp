@@ -325,7 +325,7 @@ BufferedSink :: write (    const void    * buf,
 
             size    = bufferEnd - outp;
             size   -= size % chunkSize;
-            if( size > len * 2 ) {
+            if( len && size > len * 2 ) {
                 // do not try to send the content of the entire buffer at once,
                 // but limit sending to a multiple of len
                 // this prevents a surge of data to underlying buffer
@@ -336,11 +336,12 @@ BufferedSink :: write (    const void    * buf,
 
             while ( outp > inp && soFar < size && sink->canWrite( 0, 0) ) {
                 try {
-                    length  = sink->write( outp + soFar, size - soFar);
+                    length  = sink->write( outp, size - soFar);
                 } catch (Exception &e) {
                     length = 0;
                     reportEvent(3,"Exception caught in BufferedSink :: write1");
                 }
+                if (!length) break;
                 outp    = slidePointer( outp, length);
                 soFar  += length;
             }
@@ -354,7 +355,7 @@ BufferedSink :: write (    const void    * buf,
             // this part will write the rest
 
             size    = inp - outp;
-            if( size > len * 2 ) {
+            if( len && size > len * 2 ) {
                 // prevent a surge of data to underlying buffer
                 size = len * 2;
             }
@@ -362,11 +363,12 @@ BufferedSink :: write (    const void    * buf,
 
             while ( soFar < size && sink->canWrite( 0, 0) ) {
                 try {
-                    length  = sink->write( outp + soFar, size - soFar);
+                    length  = sink->write( outp, size - soFar);
                 } catch (Exception &e) {
                     length = 0;
                     reportEvent(3,"Exception caught in BufferedSink :: write2" );
                 }
+                if (!length) break;
                 outp    = slidePointer( outp, length);
                 soFar  += length;
             }
@@ -375,7 +377,7 @@ BufferedSink :: write (    const void    * buf,
         }
 
         while ( (outp - buffer) % chunkSize ) {
-            slidePointer( outp, 1);
+            outp = slidePointer( outp, 1);
         }
 
         // calulate the misalignment to chunkSize boundaries
@@ -391,9 +393,12 @@ BufferedSink :: write (    const void    * buf,
     if ( inp == outp ) { 
         while ( soFar < len && sink->canWrite( 0, 0) ) {
             try {
-                soFar += sink->write( b + soFar, len - soFar);
+                length = sink->write( b + soFar, len - soFar);
+                if (!length) break;
+                soFar += length;
             } catch (Exception &e) {
                 reportEvent(3,"Exception caught in BufferedSink :: write3");
+                break;
             }
         }
     }

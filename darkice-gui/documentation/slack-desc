@@ -8,7 +8,7 @@
        |-----handy-ruler------------------------------------------------------|
 darksnow: darksnow (streaming tool)
 darksnow:
-darksnow: Darksnow is a graphical interface written in GTK+2 for the darkice
+darksnow: Darksnow is a graphical interface written in GTK 3 for the darkice
 darksnow: live streamer.
 darksnow:
 darksnow:

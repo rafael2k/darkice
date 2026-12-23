@@ -94,3 +94,31 @@ upgrade_pkg: make_pkg
 dist-clean: clean
 	rm -f aclocal.m4 config.status config.log Makefile
 	rm -rf autom4te.cache
+
+# Ship a standalone source archive, including the generated configure script.
+distdir = darksnow-$(VERSION)
+distfiles = configure configure.ac config.h.in Makefile.in autogen.sh README \
+	darksnow.c darksnow.desktop darksnow.gresource.xml test-gui.c \
+	config_files.c config_files.h constants.h global.h interface.c interface.h \
+	tooltips.c tooltips.h icon/darksnow_icon.png man/darksnow.1 po/pt_BR.po \
+	po/Makefile documentation/CHANGES documentation/CREDITS documentation/LICENSE \
+	documentation/README.en documentation/README.pt_BR documentation/slack-desc \
+	documentation/darksnow.png
+
+.PHONY: dist distcheck
+dist: $(distfiles)
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	for path in $(distfiles); do \
+		mkdir -p "$$tmp/$(distdir)/$$(dirname "$$path")"; \
+		cp -p "$$path" "$$tmp/$(distdir)/$$path"; \
+	done; \
+	tar -czf $(distdir).tar.gz -C "$$tmp" $(distdir)
+
+distcheck: dist
+	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	tar -xzf $(distdir).tar.gz -C "$$tmp"; \
+	cd "$$tmp/$(distdir)"; \
+	./configure; \
+	$(MAKE) all check; \
+	$(MAKE) install DESTDIR="$$tmp/stage"; \
+	test -x "$$tmp/stage/usr/local/bin/darksnow"

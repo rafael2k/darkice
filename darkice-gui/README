@@ -4,15 +4,16 @@ who owns your audio session, including when you use JACK.
 Build and run
 -------------
 
-Install a C compiler, Autoconf, Automake, pkg-config, GTK 3 development
+Install a C compiler, make, pkg-config, GTK 3 development
 files (3.20 or newer), GLib 2.52 or newer with glib-compile-resources,
 gettext and DarkIce.
 
-    ./autogen.sh
+    ./configure
     make
     ./darksnow
 
-Use ./configure in a release archive. Pass --prefix=/usr to select an
+For a Git checkout, install Autoconf and Automake and run ./autogen.sh
+in place of ./configure. Pass --prefix=/usr to select an
 installation prefix. The default is /usr/local. Run make install to install
 the program, the desktop entry, the man page and the Portuguese translation.
 Use make check with Xvfb and xauth to run the GTK tests without audio hardware.

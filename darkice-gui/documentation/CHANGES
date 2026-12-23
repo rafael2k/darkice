@@ -1,8 +1,9 @@
-Unreleased
+0.8.0 (2026-12-23)
   Launch DarkIce directly and monitor its output without blocking GTK (#170).
   Stop only the process started by this window and support leaving it running.
   Restore the last profile and support local recording and xHE-AAC.
   Add headless GTK tests and install the desktop entry and translation.
+  Embed the DarkSnow icon and update About and the Portuguese translation.
 0.7.1
   Added pulseaudio support.
   Small fixes.

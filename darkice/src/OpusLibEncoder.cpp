@@ -46,6 +46,7 @@
 #include "CastSink.h"
 #include <cstring>
 #include <cstdlib>
+#include <algorithm>
 
 
 /* ===================================================  local data structures */
@@ -83,6 +84,10 @@ OpusLibEncoder :: init ( unsigned int     outMaxBitrate )
         throw Exception( __FILE__, __LINE__,
                          "unsupported number of channels for the encoder",
                          getInChannel() );
+    }
+
+    if ( getOutChannel() < 1 || getOutChannel() > getInChannel() || !getInSampleRate() ) {
+        throw Exception( __FILE__, __LINE__, "unsupported Opus input rate or channel count");
     }
 
     if ( getOutSampleRate() != 48000 ) {
@@ -132,7 +137,7 @@ OpusLibEncoder :: init ( unsigned int     outMaxBitrate )
 #ifdef HAVE_SRC_LIB
         int srcError = 0;
         converter = src_new(useLinear == true ? SRC_LINEAR : SRC_SINC_FASTEST,
-                            getInChannel(), &srcError);
+                            getOutChannel(), &srcError);
         if(srcError)
             throw Exception (__FILE__, __LINE__, "libsamplerate error: ", src_strerror (srcError));
 #else
@@ -163,14 +168,12 @@ OpusLibEncoder :: open ( void )
                          "opus lib opening underlying sink error");
     }
 
-    int bufferSize = (getInBitsPerSample()/8) * getInChannel() * 480;
-    internalBuffer = new unsigned char[bufferSize];
-    internalBufferLength = 0;
-    memset( internalBuffer, 0, bufferSize);
+    pending = 0;
+    input.clear();
 
     int err;
     opusEncoder = opus_encoder_create( getOutSampleRate(),
-                                       getInChannel(),
+                                       getOutChannel(),
                                        OPUS_APPLICATION_AUDIO,
                                        &err);
     if( err != OPUS_OK ) {
@@ -301,17 +304,11 @@ OpusLibEncoder :: open ( void )
     free(headerData);
     free(commentData);
 
-    // initialize the resampling coverter if needed
     if ( converter ) {
 #ifdef HAVE_SRC_LIB
-        converterData.input_frames   = 4096/((getInBitsPerSample() / 8) * getInChannel());
-        converterData.data_in        = new float[converterData.input_frames*getInChannel()];
-        converterData.output_frames  = (int) (converterData.input_frames * resampleRatio + 1);
-        converterData.data_out       = new float[getInChannel() * converterData.output_frames];
-        converterData.src_ratio      = resampleRatio;
-        converterData.end_of_input   = 0;
+        src_reset(converter);
 #else
-        converter->initialize( resampleRatio, getInChannel());
+        converter->initialize(resampleRatio, getOutChannel());
 #endif
     }
 
@@ -333,169 +330,101 @@ OpusLibEncoder :: write ( const void    * buf,
         return 0;
     }
 
-    unsigned int    channels      = getInChannel();
-    unsigned int    bitsPerSample = getInBitsPerSample();
-    unsigned int    sampleSize = (bitsPerSample / 8) * channels;
+    const unsigned int channels = getOutChannel();
+    const unsigned int bytes = getInBitsPerSample() / 8 * getInChannel();
+    const unsigned int frames = len / bytes;
+    const size_t start = input.size();
+    input.resize(start + frames * getInChannel());
+    if (!frames) return 0;
+    Util::conv(getInBitsPerSample(), (unsigned char *)buf, frames * bytes,
+               &input[start], isInBigEndian());
 
-    unsigned int i;
-
-    if ( getInChannel() == 2 && getOutChannel() == 1 ) {
-        for ( i = 0; i < len/sampleSize; i++) {
-            if ( bitsPerSample == 8 ) {
-                char          * buf8 = (char *) buf;
-                unsigned int    ix   = sampleSize * i;
-                unsigned int    iix  = ix;
-                buf8[i] = (buf8[ix] + buf8[++iix]) / 2;
-            }
-            if ( bitsPerSample == 16 ) {
-                short         * buf16 = (short *) buf;
-                unsigned int    ix    = (bitsPerSample >> 3) * i;
-                unsigned int    iix   = ix;
-                buf16[i] = (buf16[ix] + buf16[++iix]) / 2;
-            }
-        }
-        len      >>= 1;
-        channels   = 1;
+    // Other outputs share the capture buffer. Downmix only our own copy.
+    if (getInChannel() == 2 && channels == 1) {
+        for (unsigned int i = 0; i < frames; ++i)
+            input[start + i] = (input[start + 2*i] + input[start + 2*i + 1]) / 2;
+        input.resize(start + frames);
     }
 
-    sampleSize = (bitsPerSample / 8) * channels;
-    unsigned int    processed = 0;
-    unsigned int    bytesToProcess = len - (len % sampleSize);
-    unsigned int    totalProcessed = 0;
-    unsigned char * b = (unsigned char*) buf;
-    unsigned char * tempBuffer = NULL;
-
-    if( internalBufferLength > 0 ) {
-        tempBuffer = new unsigned char[len + internalBufferLength];
-        memset( tempBuffer, 0, len + internalBufferLength);
-        if( !tempBuffer ) {
-            throw Exception( __FILE__, __LINE__, "could not allocate temp buffer");
+    size_t used = 0;
+    if (!converter) {
+        while (input.size() - used >= 480 * channels) {
+            std::copy_n(&input[used], 480 * channels, pcm);
+            encodePacket(false);
+            used += 480 * channels;
         }
-        memcpy( tempBuffer, internalBuffer, internalBufferLength);
-        memcpy( tempBuffer+internalBufferLength, buf, len);
-        b = tempBuffer;
-        bytesToProcess += internalBufferLength;
-    }
-
-
-    while ( bytesToProcess / resampleRatio >= 480 * sampleSize ) {
-        unsigned int toProcess = bytesToProcess / (resampleRatio * sampleSize);
-        if( toProcess >= 480 / resampleRatio) {
-            processed = 480 / resampleRatio;
-        }
-
-        int opusBufferSize = (1275*3+7)*channels;
-        unsigned char*   opusBuffer = new unsigned char[opusBufferSize];
-
-        // convert the byte-based raw input into a short buffer
-        // with channels still interleaved
-        unsigned int    totalSamples = processed * channels;
-        short int     * shortBuffer  = new short int[totalSamples];
-
-        Util::conv( bitsPerSample, b, processed*sampleSize, shortBuffer, isInBigEndian());
-
-        if ( converter && processed > 0 ) {
-            // resample if needed
-            int         inCount  = processed;
-            int         outCount = 480; //(int) (inCount * resampleRatio);
-            short int * resampledBuffer = new short int[(outCount+1)* channels];
-            int         converted;
-#ifdef HAVE_SRC_LIB
-            (void)inCount;
-            converterData.input_frames   = processed;
-            src_short_to_float_array (shortBuffer, (float *) converterData.data_in, totalSamples);
-            int srcError = src_process (converter, &converterData);
-            if (srcError)
-                 throw Exception (__FILE__, __LINE__, "libsamplerate error: ", src_strerror (srcError));
-            converted = converterData.output_frames_gen;
-
-            src_float_to_short_array(converterData.data_out, resampledBuffer, converted*channels);
-
-#else
-            converted = converter->resample( inCount,
-                                             outCount,
-                                             shortBuffer,
-                                             resampledBuffer );
-#endif
-            if( converted != 480) {
-                throw Exception( __FILE__, __LINE__, "resampler error: expected 480 samples", converted);
-            }
-            int encBytes = opus_encode( opusEncoder, resampledBuffer, 480, opusBuffer, opusBufferSize);
-            if( encBytes == -1 ) {
-                throw Exception( __FILE__, __LINE__, "opus encoder error");
-            }
-            oggGranulePosition += converted;
-            opusBlocksOut( encBytes, opusBuffer);
-
-            delete[] resampledBuffer;
-
-        } else if( processed > 0) {
-            memset( opusBuffer, 0, opusBufferSize);
-            int encBytes = opus_encode( opusEncoder, shortBuffer, processed, opusBuffer, opusBufferSize);
-            if( encBytes == -1 ) {
-                throw Exception( __FILE__, __LINE__, "opus encoder error");
-            }
-            oggGranulePosition += processed;
-            opusBlocksOut( encBytes, opusBuffer);
-
-        }
-        delete[] shortBuffer;
-        delete[] opusBuffer;
-        bytesToProcess -= processed * sampleSize;
-        totalProcessed += processed * sampleSize;
-        b = ((unsigned char*)b) + (processed * sampleSize);
-    }
-
-    int newLen = len - (len % sampleSize) + internalBufferLength - totalProcessed;
-    newLen -= newLen % sampleSize;
-
-    if( newLen > 0 ) {
-        memcpy( internalBuffer, b, newLen);
-        totalProcessed += newLen;
-        internalBufferLength = newLen;
     } else {
-        internalBufferLength = 0;
+#ifdef HAVE_SRC_LIB
+        // SRC can consume or produce a partial block, especially at startup.
+        // Count input and output independently, in frames per channel.
+        float in[1024 * 2], out[480 * 2];
+        while (used < input.size()) {
+            SRC_DATA data = {};
+            data.src_ratio = resampleRatio;
+            data.input_frames = std::min<size_t>(1024, (input.size() - used) / channels);
+            data.output_frames = 480 - pending;
+            data.data_in = in;
+            data.data_out = out;
+            src_short_to_float_array(&input[used], in, data.input_frames * channels);
+            int err = src_process(converter, &data);
+            if (err)
+                throw Exception(__FILE__, __LINE__, "libsamplerate error: ", src_strerror(err));
+            if (!data.input_frames_used && !data.output_frames_gen)
+                throw Exception(__FILE__, __LINE__, "Opus resampler stalled");
+            used += data.input_frames_used * channels;
+            src_float_to_short_array(out, pcm + pending * channels,
+                                     data.output_frames_gen * channels);
+            pending += data.output_frames_gen;
+            if (pending == 480) encodePacket(false);
+        }
+#else
+        // aflib takes planar input and output. Wait for a complete input
+        // interval (1920 frames at 192 kHz) before asking for 480 frames.
+        const size_t count = (getInSampleRate() + 99UL) / 100;
+        while (input.size() - used >= count * channels) {
+            std::vector<short> planar(count * channels);
+            short out[480 * 2];
+            for (size_t i = 0; i < count; ++i)
+                for (unsigned int c = 0; c < channels; ++c)
+                    planar[c * count + i] = input[used + i * channels + c];
+            int n = count;
+            if (converter->resample(n, 480, planar.data(), out) != 480)
+                throw Exception(__FILE__, __LINE__, "Opus resampler error");
+            for (unsigned int i = 0; i < 480; ++i)
+                for (unsigned int c = 0; c < channels; ++c)
+                    pcm[i * channels + c] = out[c * 480 + i];
+            encodePacket(false);
+            used += count * channels;
+        }
+#endif
     }
-
-    if( tempBuffer ) {
-        delete[] tempBuffer;
-        tempBuffer = NULL;
-    }
-
-    return totalProcessed;
+    input.erase(input.begin(), input.begin() + used);
+    return frames * bytes;
 }
 
+void
+OpusLibEncoder :: encodePacket(bool eos)
+{
+    unsigned char packet[1275 * 3 + 7];
+    int bytes = opus_encode(opusEncoder, pcm, 480, packet, sizeof(packet));
+    if (bytes < 0)
+        throw Exception(__FILE__, __LINE__, "Opus encoder error: ", opus_strerror(bytes));
+    pending = 0;
+    oggGranulePosition += 480;
+    opusBlocksOut(bytes, packet, eos);
+}
 
-/*------------------------------------------------------------------------------
- *  Flush the data from the encoder
- *----------------------------------------------------------------------------*/
 void
 OpusLibEncoder :: flush ( void )
-                                                            
 {
-    if ( !isOpen() || reconnectError == true ) {
-        return;
+    if (!isOpen() || reconnectError) return;
+    if (!converter && input.size() < 480 * getOutChannel()) {
+        std::copy(input.begin(), input.end(), pcm);
+        pending = input.size() / getOutChannel();
+        input.clear();
     }
-
-    int opusBufferSize = (1275*3+7)*getOutChannel();
-    unsigned char * opusBuffer = new unsigned char[opusBufferSize];
-    short int * shortBuffer = new short int[480*getInChannel()];
-
-    // Send an empty audio packet along to flush out the stream.
-    memset( shortBuffer, 0, 480*getInChannel()*sizeof(*shortBuffer));
-    memset( opusBuffer, 0, opusBufferSize);
-    int encBytes = opus_encode( opusEncoder, shortBuffer, 480, opusBuffer, opusBufferSize);
-    if( encBytes == -1 ) {
-        throw Exception( __FILE__, __LINE__, "opus encoder error");
-    }
-    oggGranulePosition += 480;
-
-    // Send the empty block to the Ogg layer, and mark the
-    // EOS flag.  This will trigger any remaining packets to be
-    // sent.
-    opusBlocksOut( encBytes, opusBuffer, true);
-    delete[] opusBuffer;
-    delete[] shortBuffer;
+    std::fill(pcm + pending * getOutChannel(), pcm + 480 * getOutChannel(), 0);
+    encodePacket(true);
     getSink()->flush();
 }
 
@@ -555,14 +484,6 @@ OpusLibEncoder :: close ( void )
         opusEncoder = NULL;
 
         encoderOpen = false;
-        if (internalBuffer) {
-            delete[] internalBuffer;
-            internalBuffer = NULL;
-        }
-        else {
-            fprintf(stderr, "Opus internalBuffer is NULL!\n");
-        }
-
         getSink()->close();
     }
 }

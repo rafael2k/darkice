@@ -17,6 +17,7 @@ jobs:
     - run: |
         sudo apt-get update && \
         sudo apt-get install -y \
+          ffmpeg \
           libogg-dev \
           libvorbis-dev \
           libflac-dev \
@@ -61,7 +62,7 @@ jobs:
     - name: Build AAC libraries and FDK reference decoder
       run: |
         sudo apt-get update
-        sudo apt-get install -y libasound2-dev meson ninja-build
+        sudo apt-get install -y libasound2-dev libopus-dev ffmpeg meson ninja-build
         prefix="$RUNNER_TEMP/aac"
         cmake -S fdk-aac -B fdk-build -DBUILD_PROGRAMS=ON -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib

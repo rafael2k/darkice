@@ -40,12 +40,11 @@ DarkIce can encode in the following formats:
     <li>MP2 - using the <a href="http://www.twolame.org/">twolame</a>
         library</li>
     <li><a href="https://xiph.org/vorbis/">Ogg Vorbis</a></li>
-    <li>AAC LC - using the <a href="https://www.audiocoding.com/">faac</a>
-        library</li>
-    <li>AAC HEv2 -
-    using <a href="http://tipok.org.ua/node/17">libaacplus</a> library </li>
+    <li>AAC-LC and HE-AAC with FAAC or FDK-AAC</li>
+    <li>HE-AAC v2 with FDK-AAC</li>
+    <li>xHE-AAC with fdk-xhe-aac from FDK-AAC 3 or newer</li>
     <li>Opus - using Xiph's libopus library</li>
-    <li>Vorbis - using Xiph's libvorbis library</li>
+    <li>Ogg FLAC with libFLAC</li>
 </ul>
 <br>
 DarkIce can send the encoded stream to the following streaming servers:
@@ -74,11 +73,10 @@ DarkIce current author and maintainer is <a href="mailto:rafael@riseup.net">Rafa
 <h2>2. Status</h2>
 DarkIce is considered stable, it has been used since fall 2000 in production 24 hours per day.
 <br>
-The latest version is <b>1.5</b>, check out the
+The latest version is <b>1.7</b>. See the
 <a href="https://github.com/rafael2k/darkice/blob/master/darkice/ChangeLog">ChangeLog</a>.
 <br>
-There is a GTK frontend made by Rafael Diniz, called DarkSnow.
-<a href="http://darksnow.radiolivre.org/index.en.html">DarkSnow</a>.
+<a href="https://github.com/rafael2k/darkice/tree/master/darkice-gui">DarkSnow 0.8.0</a> is the optional GTK 3 frontend.
 
 <h2>3. Discussion</h2>
 For questions &amp; feedback on DarkIce, please join the
@@ -99,9 +97,10 @@ If you feel that DarkIce is having a good effect on your online streaming radio,
 You can download DarkIce releases from the project's
 <a href="https://github.com/rafael2k/darkice/releases">releases page</a>.
 <p>
-Download the source tarball
-    <a href="https://github.com/rafael2k/darkice/releases/download/v1.5/darkice-1.5.tar.gz">darkice-1.5.tar.gz</a>
-    and compile it.
+Download <a href="https://github.com/rafael2k/darkice/releases/download/v1.7/darkice-1.7.tar.gz">darkice-1.7.tar.gz</a>
+or <a href="https://github.com/rafael2k/darkice/releases/download/v1.7/darksnow-0.8.0.tar.gz">darksnow-0.8.0.tar.gz</a>
+and verify the <a href="https://github.com/rafael2k/darkice/releases/download/v1.7/SHA256SUMS">SHA-256 checksums</a>.
+Unpack each archive and run <code>./configure &amp;&amp; make</code> in its directory.
 </p>
 <p>
 If you like to live on the edge, you can check the
@@ -114,7 +113,7 @@ DarkIce is
 <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public Licence version 3</a>.
 </p>
 <p>
-  This page last updated: 04/09/2020.
+  This page last updated: 23/12/2026.
   </p>
 </td>
 <td width="5" bgcolor="#1d103a"><img src="spacer.gif" width="5" alt=""></td>

@@ -63,6 +63,7 @@
 
 #include <stdio.h>
 #include <cstdlib>
+#include <vector>
 
 /* ================================================================ constants */
 
@@ -218,8 +219,11 @@ class OpusLibEncoder : public AudioEncoder, public virtual Reporter
         ogg_int64_t                     oggGranulePosition;
         ogg_int64_t                     oggPacketNumber;
 
-        unsigned char*                  internalBuffer;
-        int                             internalBufferLength;
+        // One 10 ms Opus packet contains 480 frames at 48 kHz.
+        std::vector<short>              input;
+        short                           pcm[480 * 2];
+        unsigned int                    pending;
+        void                            encodePacket(bool eos);
         bool                            reconnectError;
 
         /**
@@ -237,7 +241,6 @@ class OpusLibEncoder : public AudioEncoder, public virtual Reporter
          */
 #ifdef HAVE_SRC_LIB
         SRC_STATE                     * converter;
-        SRC_DATA                      converterData;
 #else
         aflibConverter                * converter;
 #endif
@@ -261,8 +264,6 @@ class OpusLibEncoder : public AudioEncoder, public virtual Reporter
         {
             if ( converter ) {
 #ifdef HAVE_SRC_LIB
-                delete [] converterData.data_in;
-                delete [] converterData.data_out;
                 src_delete (converter);
 #else
                 delete converter;
