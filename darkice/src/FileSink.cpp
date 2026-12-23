@@ -126,9 +126,7 @@ FileSink :: init (  const char    * configName,
     this->configName  = Util::strDup(configName);
     fileName          = Util::strDup(name);
     addDate           = nameAddDate;
-    if (fileDateFormat) {
-        this->fileDateFormat = Util::strDup(fileDateFormat);
-    }
+    this->fileDateFormat = fileDateFormat ? Util::strDup(fileDateFormat) : 0;
     fileDescriptor    = 0;
     fileNameActual    = 0;
 }
@@ -144,10 +142,10 @@ FileSink :: strip ( void)
         close();
     }
 
+    delete[] configName;
     delete[] fileName;
     delete[] fileNameActual;
-    if (fileDateFormat)
-        delete[] fileDateFormat;
+    delete[] fileDateFormat;
 }
 
 
@@ -268,6 +266,14 @@ FileSink :: open ( void )
         return false;
     }
 
+    // Existing files skip create(), so resolve their output path here too.
+    if ( !fileNameActual ) {
+        if ( addDate ) {
+            if ( !create() ) return false;
+        } else {
+            fileNameActual = Util::strDup(fileName);
+        }
+    }
     if ( (fileDescriptor = ::open( fileNameActual, O_WRONLY | O_TRUNC, 0)) == -1 ) {
         fileDescriptor = 0;
         return false;
