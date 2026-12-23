@@ -132,13 +132,12 @@ ConfigSection :: addLine (  const char    * line )
 
     std::string::size_type  ix;
     std::string str( line);
-    std::string str2 ("password");
-
-    if ( (ix = str.find(str2)) == str.npos ) {
-        /* delete everything after the first # */
-           if ( (ix = str.find( '#')) != str.npos ) {
-              str.erase( ix);
-            }
+    const std::string::size_type keyStart = str.find_first_not_of(WHITE_SPACE_STR);
+    if (keyStart == str.npos) return true;
+    const std::string::size_type keyEnd = str.find_first_of(" \t=", keyStart);
+    if (str.compare(keyStart, keyEnd - keyStart, "password") != 0) {
+        ix = str.find('#');
+        if (ix != str.npos) str.erase(ix);
     }
 
     /* eat up all white space from the front */

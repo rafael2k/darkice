@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise source login, forced disconnects and retries on loopback."""
+import base64
 import os
 from pathlib import Path
 import shutil
@@ -19,7 +20,8 @@ def listen():
 
 def start(server, retry, extra='', host='127.0.0.1'):
     cfg = root / 'darkice.cfg'
-    cfg.write_text(f'''[general]
+    cfg.write_text(f'''# Keep the password private
+[general]
 duration = 8
 bufferSecs = 1
 realtime = no
@@ -35,8 +37,8 @@ bitrateMode = cbr
 bitrate = 128
 server = {host}
 port = {server.getsockname()[1]}
-mountPoint = test.opus
-password = test
+mountPoint = test.opus  # password follows
+password = test#123
 localDumpFile = {root}/dump.ogg
 {extra}''')
     return subprocess.Popen(['./darkice', '-c', cfg], stdout=subprocess.PIPE,
@@ -51,7 +53,7 @@ def login(conn, status=200):
         assert block and len(data) < 16384, data
         data += block
     assert data.startswith(b'SOURCE /test.opus HTTP/1.0')
-    assert b'Authorization: Basic ' in data
+    assert b'Authorization: Basic ' + base64.b64encode(b'source:test#123') in data
     conn.sendall(b'HTTP/1.')
     conn.sendall(f'0 {status} Test\r\n\r\n'.encode())
 

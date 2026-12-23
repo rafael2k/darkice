@@ -99,19 +99,13 @@ Config :: addLine (  const char    * line )
 
     std::string::size_type  ix;
     std::string str( line);
-    std::string str2 ("password");
-
-    if ( (ix = str.find(str2)) == str.npos ) {
-       /* delete everything after the first # */
-       if ( (ix = str.find( '#')) != str.npos ) {
-          str.erase( ix);
-       }
-    }
-
-    /* eat up all white space from the front */
-    if ( (ix = str.find_first_not_of( WHITE_SPACE_STR)) != str.npos ) {
-        str.erase( 0, ix);
-    }
+    // Only classify the line here. ConfigSection parses the original
+    // value, including any literal '#' characters in a password.
+    ix = str.find('#');
+    if (ix != str.npos) str.erase(ix);
+    ix = str.find_first_not_of(WHITE_SPACE_STR);
+    if (ix == str.npos) return true;
+    str.erase(0, ix);
     /* eat up all white space from the end */
     if ( (ix = str.find_last_not_of( WHITE_SPACE_STR)) != str.npos ) {
         str.erase( ix + 1);
