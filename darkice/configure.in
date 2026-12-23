@@ -154,10 +154,10 @@ fi
 
 
 dnl-----------------------------------------------------------------------------
-dnl link the aacplus library if requested
+dnl FDK-AAC provides separate libraries for AAC+ and xHE-AAC.
 dnl-----------------------------------------------------------------------------
 AC_ARG_WITH(fdkaac,
-    AS_HELP_STRING([--with-fdkaac], [use fdk-aac for encoding AAC HEv2 streams @<:@check@:>@]),
+    AS_HELP_STRING([--with-fdkaac], [use fdk-aac for AAC-LC and HE-AAC streams @<:@check@:>@]),
     [], with_fdkaac=check)
 AS_CASE([$with_fdkaac],
     check, [PKG_CHECK_MODULES(FDKAAC, fdk-aac, [], true)],
@@ -165,6 +165,16 @@ AS_CASE([$with_fdkaac],
     AC_MSG_RESULT([building without fdk-aac]))
 AS_IF(test -n "$FDKAAC_LIBS",
     AC_DEFINE(HAVE_FDKAAC_LIB, 1, [build with fdk-aac library]))
+
+AC_ARG_WITH(fdk-xhe-aac,
+    AS_HELP_STRING([--with-fdk-xhe-aac], [use fdk-xhe-aac for xHE-AAC streams @<:@check@:>@]),
+    [], with_fdk_xhe_aac=check)
+AS_CASE([$with_fdk_xhe_aac],
+    check, [PKG_CHECK_MODULES(FDKXHEAAC, [fdk-xhe-aac >= 3.0.0], [], true)],
+    yes,   [PKG_CHECK_MODULES(FDKXHEAAC, [fdk-xhe-aac >= 3.0.0])],
+    AC_MSG_RESULT([building without fdk-xhe-aac]))
+AS_IF(test -n "$FDKXHEAAC_LIBS",
+    AC_DEFINE(HAVE_FDKXHEAAC_LIB, 1, [build with fdk-xhe-aac library]))
 
 dnl-----------------------------------------------------------------------------
 dnl link the twolame library if requested
@@ -180,16 +190,17 @@ AS_IF(test -n "$TWOLAME_LIBS",
     AC_DEFINE(HAVE_TWOLAME_LIB, 1, [build with twolame library]))
 
 dnl-----------------------------------------------------------------------------
-dnl make sure at least one of lame and vorbis present
+dnl make sure at least one encoder is present
 dnl-----------------------------------------------------------------------------
-if test -z "x${LAME_LIBS}" \
+if test -z "${LAME_LIBS}" \
      -a -z "${VORBIS_LIBS}" \
      -a -z "${OPUS_LIBS}" \
      -a -z "${FLAC_LIBS}" \
      -a -z "${FAAC_LIBS}" \
      -a -z "${FDKAAC_LIBS}" \
+     -a -z "${FDKXHEAAC_LIBS}" \
      -a -z "${TWOLAME_LIBS}" ; then
-    AC_MSG_ERROR([neither lame, Ogg Vorbis, opus, FLAC, faac, fdk-aac nor twolame configured])
+    AC_MSG_ERROR([no encoder configured (lame, Ogg Vorbis, opus, FLAC, faac, fdk-aac, fdk-xhe-aac or twolame)])
 fi
 
 
@@ -246,6 +257,10 @@ AS_IF(test -n "$SRC_LIBS",
     AC_DEFINE(HAVE_SRC_LIB, 1, [build with samplerate conversion through libsamplerate]))
 
 AM_CONDITIONAL(HAVE_SRC_LIB, test -n "${SRC_LIBS}")
+
+AC_PATH_PROG([PYTHON3], [python3])
+AM_CONDITIONAL([TEST_AAC], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
+    test -n "$FAAC_LIBS$FDKAAC_LIBS$FDKXHEAAC_LIBS"])
 dnl-----------------------------------------------------------------------------
 dnl check for MSG_NOSIGNAL for the send() function in libsocket
 dnl-----------------------------------------------------------------------------

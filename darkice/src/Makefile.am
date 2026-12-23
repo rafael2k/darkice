@@ -10,6 +10,7 @@ darkice_CXXFLAGS = \
  $(FLAC_CFLAGS) \
  $(FAAC_CFLAGS) \
  $(FDKAAC_CFLAGS) \
+ $(FDKXHEAAC_CFLAGS) \
  $(TWOLAME_CFLAGS) \
  $(ALSA_CFLAGS) \
  $(PULSEAUDIO_CFLAGS) \
@@ -24,6 +25,7 @@ darkice_LDADD = \
  $(FLAC_LIBS) \
  $(FAAC_LIBS) \
  $(FDKAAC_LIBS) \
+ $(FDKXHEAAC_LIBS) \
  $(TWOLAME_LIBS) \
  $(ALSA_LIBS) \
  $(PULSEAUDIO_LIBS) \
@@ -80,6 +82,8 @@ darkice_SOURCES =   AudioEncoder.h\
                     FaacEncoder.h\
                     aacPlusEncoder.cpp\
                     aacPlusEncoder.h\
+                    XheAacEncoder.cpp\
+                    XheAacEncoder.h\
                     OssDspSource.cpp\
                     OssDspSource.h\
                     SerialUlaw.cpp\
@@ -115,3 +119,9 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverter.cc\
                         aflibConverterLargeFilter.h\
                         aflibConverterSmallFilter.h
+
+EXTRA_DIST = test-aac.py
+if TEST_AAC
+TESTS = test-aac.py
+LOG_COMPILER = $(PYTHON3)
+endif

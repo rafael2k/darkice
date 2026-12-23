@@ -24,8 +24,9 @@ DarkIce can encode in the following formats:
     * Ogg Vorbis
     * Ogg Opus
     * Ogg FLAC
-    * AAC - using the faac library
-    * AAC HEv2 - using the libaacplus (3GPP reference code)
+    * AAC-LC and HE-AAC v1 - using FAAC or FDK-AAC
+    * HE-AAC v2 (parametric stereo) - using FDK-AAC
+    * xHE-AAC (USAC) - using fdk-xhe-aac from FDK-AAC 3.0.0 or newer
 
 DarkIce can send the encoded stream to the following streaming servers:
 
@@ -158,11 +159,11 @@ homepage
 
 .B faac
 homepage:
-.I http://www.audiocoding.com/
+.I https://github.com/FreewareAdvancedAudio/faac
 
-.B libaacplus
+.B FDK-AAC
 homepage:
-.I http://tipok.org.ua/node/17
+.I https://github.com/mstorsjo/fdk-aac
 
 .B DarkSnow
 GTK front-end:

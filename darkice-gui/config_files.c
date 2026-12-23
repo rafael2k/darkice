@@ -277,6 +277,8 @@ gboolean darksnow2darkice_cfg() {
       fprintf(f_darkice_cfg, "mp2");
     else if (!strcmp( gettext("aacp"), format))
       fprintf(f_darkice_cfg, "aacp");
+    else if (!strcmp( gettext("xaac"), format))
+      fprintf(f_darkice_cfg, "xaac");
   }
   
   fprintf(f_darkice_cfg, "\nbitrate = ");

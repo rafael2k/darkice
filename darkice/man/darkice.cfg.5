@@ -242,8 +242,12 @@ Required values:
 .I format
 Format of the stream sent to the
 .B IceCast2
-server. Supported formats are 'vorbis', 'opus', 'flac', 'mp3', 'mp2', 'aac'
-and 'aacp'.
+server. Supported formats are 'vorbis', 'opus', 'flac', 'mp3', 'mp2',
+\&'aac', 'aacp' and 'xaac' (also accepted as 'xheaac').
+Use 'xaac' for xHE-AAC (USAC) with fdk-xhe-aac 3.0.0 or newer.
+It requires 'cbr', 16-bit mono or stereo PCM, and matching input and
+output sample rates and channel counts. The stream uses LATM/LOAS
+framing with media type audio/usac.
 .TP
 .I bitrateMode
 The bit rate mode of the encoding, either "cbr", "abr" or "vbr",
@@ -292,6 +296,24 @@ If not specified, defaults to the value of the input sample rate.
 Different channels for input and output are only supported for mp3,
 but not for Ogg Vorbis.
 .TP
+.I sbr
+For 'aac' (FAAC) and 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v1
+with spectral band replication or 'no' to select AAC-LC.
+FAAC defaults to AAC-LC and requires version 2.0 or newer with SBR
+support for HE-AAC. FDK-AAC defaults to HE-AAC below 64 kbit/s
+and AAC-LC otherwise. With an LC-only FDK build, automatic selection
+uses AAC-LC and explicit HE-AAC requests fail. Omit this option for 'xaac'.
+.TP
+.I ps
+For 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v2 with parametric
+stereo. The default is 'no'. This requires stereo input and output
+and enables SBR. Omit 'sbr' or set it to 'yes'. Players without
+parametric stereo support may play the mono core only.
+.TP
+.I liveLoudness
+For 'xaac' only, set the live loudness level in LUFS.
+The range is \-31 to \-10 and the default is \-23.
+.TP
 .I maxBitrate
 The maximum bitrate of the stream. Only used when in cbr mode and in
 Ogg Vorbis format.
@@ -312,7 +334,7 @@ Genre of the stream
 "yes" or "no", whether the stream is public
 .TP
 .I localDumpFile
-Dump the same Ogg Vorbis data sent to the
+Dump the same encoded data sent to the
 .B IceCast2
 server to this local file.
 .TP
@@ -451,8 +473,7 @@ fileAddDate is "true".
 .PP
 .B [file-x]
 
-This section describes an output to a local file in either Ogg Vorbis or
-mp3 format.
+This section describes an output to a local file.
 There may be at most 8 outputs, numbered from 0 ... 7.
 The number is included in the section name (e.g. [file-0] ... [file-7]).
 
@@ -460,8 +481,10 @@ Required values:
 
 .TP
 .I format
-Format to encode in. Must be either 'mp3', 'mp2', 'vorbis', 'opus', 'aac'
-or 'aacp'.
+Supported formats are 'mp3', 'mp2', 'vorbis', 'opus', 'aac', 'aacp'
+and 'xaac' (alias 'xheaac'). Use 'abr' for 'aac' and 'cbr' for 'aacp'
+and 'xaac'. For xHE-AAC use a .loas file and 16-bit mono or stereo
+input with matching sample rate and channel count.
 .TP
 .I bitrateMode
 The bit rate mode of the encoding, either "cbr", "abr" or "vbr",
@@ -484,6 +507,24 @@ The name of the local file to save the encoded data into.
 .PP
 Optional values:
 
+.TP
+.I sbr
+For 'aac' (FAAC) and 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v1
+with spectral band replication or 'no' to select AAC-LC.
+FAAC defaults to AAC-LC and requires version 2.0 or newer with SBR
+support for HE-AAC. FDK-AAC defaults to HE-AAC below 64 kbit/s
+and AAC-LC otherwise. With an LC-only FDK build, automatic selection
+uses AAC-LC and explicit HE-AAC requests fail. Omit this option for 'xaac'.
+.TP
+.I ps
+For 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v2 with parametric
+stereo. The default is 'no'. This requires stereo input and output
+and enables SBR. Omit 'sbr' or set it to 'yes'. Players without
+parametric stereo support may play the mono core only.
+.TP
+.I liveLoudness
+For 'xaac' only, set the live loudness level in LUFS.
+The range is \-31 to \-10 and the default is \-23.
 .TP
 .I sampleRate
 The sample rate of the encoded mp3 output. If not specified, defaults

@@ -113,6 +113,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
          *  input is cut.
          */
         int                         lowpass;
+        SbrMode                     sbr;
         std::vector<unsigned char>  output;
 
         int encode(short *pcm, unsigned int count);
@@ -138,6 +139,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
         /**
          *  Initialize the object.
          *
+         *  @param sbr override the default AAC profile selection.
          *  @param lowpass frequency threshold for the lowpass filter.
          *                 Input above this frequency is cut.
          *                 If 0, faac's default values are used,
@@ -145,10 +147,11 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
          *  @exception Exception
          */
         inline void
-        init ( int              lowpass)
+        init ( int lowpass, SbrMode sbr)
         {
             this->faacOpen        = false;
             this->lowpass         = lowpass;
+            this->sbr             = sbr;
             resampledOffset       = 0;
 #ifdef HAVE_SRC_LIB
             converterData.data_in = 0;
@@ -279,6 +282,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
          *                       If 0, inSampleRate is used.
          *  @param outChannel number of channels of the output.
          *                    If 0, inChannel is used.
+         *  @param sbr override the default AAC profile selection.
          *  @param lowpass frequency threshold for the lowpass filter.
          *                 Input above this frequency is cut.
          *                 If 0, faac's default values are used,
@@ -296,7 +300,8 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
                         double          outQuality,
                         unsigned int    outSampleRate = 0,
                         unsigned int    outChannel    = 0,
-                        int             lowpass       = 0)
+                        int             lowpass       = 0,
+                        SbrMode         sbr           = sbrDefault)
                                                         
             
                     : AudioEncoder ( sink,
@@ -310,7 +315,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
                                      outSampleRate,
                                      outChannel )
         {
-            init( lowpass);
+            init( lowpass, sbr);
         }
 
         /**
@@ -326,6 +331,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
          *                       If 0, input sample rate is used.
          *  @param outChannel number of channels of the output.
          *                    If 0, input channel is used.
+         *  @param sbr override the default AAC profile selection.
          *  @param lowpass frequency threshold for the lowpass filter.
          *                 Input above this frequency is cut.
          *                 If 0, faac's default values are used,
@@ -340,7 +346,8 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
                         double                  outQuality,
                         unsigned int            outSampleRate = 0,
                         unsigned int            outChannel    = 0,
-                        int                     lowpass       = 0)
+                        int                     lowpass       = 0,
+                        SbrMode                 sbr           = sbrDefault)
                                                             
             
                     : AudioEncoder ( sink,
@@ -351,7 +358,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
                                      outSampleRate,
                                      outChannel )
         {
-            init( lowpass);
+            init( lowpass, sbr);
         }
 
         /**
@@ -364,7 +371,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
                                                             
                     : AudioEncoder( encoder )
         {
-            init( encoder.lowpass);
+            init( encoder.lowpass, encoder.sbr);
         }
          
 
@@ -399,7 +406,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
             if ( this != &encoder ) {
                 strip();
                 AudioEncoder::operator=( encoder);
-                init( encoder.lowpass);
+                init( encoder.lowpass, encoder.sbr);
             }
 
             return *this;
