@@ -78,7 +78,6 @@ PulseAudioDspSource :: init (  const char      * paSourceName )
         throw Exception( __FILE__, __LINE__, "no paSourceName specified");
     }
     Reporter::reportEvent( 1, "Using PulseAudio source: ", paSourceName);
-    Util::strEq( paSourceName , "default" );
     if (Util::strEq( paSourceName , "default" ))
     {
         sourceName = NULL;
@@ -90,8 +89,8 @@ PulseAudioDspSource :: init (  const char      * paSourceName )
     ss.channels = getChannel();
     ss.rate = getSampleRate();
 
-    running = 0;
-    
+    s = NULL;
+
     //Supported for some bits per sample, both Big and Little endian
     if (isBigEndian())
     {
@@ -157,6 +156,8 @@ bool
 PulseAudioDspSource :: open ( void )                       
 {
   
+    if ( isOpen() ) return false;
+
     char         client_name[255];
 
     //to identify each darkice on pulseaudio server
@@ -166,8 +167,6 @@ PulseAudioDspSource :: open ( void )
         throw Exception( __FILE__, __LINE__, ": pa_simple_new() failed: %s\n", pa_strerror(error));
     }
 
-    running = 1;
-  
     return true;
 }
 
@@ -180,24 +179,7 @@ PulseAudioDspSource :: canRead ( unsigned int    sec,
                            unsigned int    usec )    
 {
 
-    if ( !isOpen() ) {
-        return false;
-    }
-
-    if (running == 0) {
-      char         client_name[255];
-      
-      //to identify each darkice on pulseaudio server
-      snprintf(client_name, 255, "darkice-%d", getpid());
-      
-      if (!(s = pa_simple_new(NULL, client_name, PA_STREAM_RECORD, sourceName, "darkice record", &ss, NULL, NULL, &error))) {
-        throw Exception( __FILE__, __LINE__, ": pa_simple_new() failed: %s\n", pa_strerror(error));
-      }
-      
-      running = 1;
-    }
-
-    return true; 
+    return isOpen();
 }
 
 
@@ -229,7 +211,6 @@ PulseAudioDspSource :: close ( void )
     }
 
     pa_simple_free(s);
-    running = 0;
     s = NULL;
 }
 
