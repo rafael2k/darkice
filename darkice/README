@@ -48,6 +48,37 @@ For documentation, try:
 man darkice
 
 
+Icecast 2 over TLS
+~~~~~~~~~~~~~~~~~~
+
+Build with --with-openssl to require TLS support or --without-openssl
+to omit it. The default detects OpenSSL 1.1.1 or newer via pkg-config.
+Use a TLS-enabled source listener. In the [icecast2-0] section, set
+
+    server = tls://radio.example.org
+    port = 8443
+
+Use the port and name provided by the server operator. A plain server name
+with tls = yes is also supported by this version. Prefer the tls:// prefix
+for configurations shared with older versions that ignore unknown options.
+DarkIce verifies the certificate against the system trust store and checks
+the server identity before login. For a private CA, set tlsCaFile to the
+path of its PEM certificate bundle. There is no fallback to plaintext.
+
+Native 24-bit ALSA input
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use bitsPerSample = 24 with a hardware device such as hw:CARD=Audio,DEV=1.
+By default DarkIce tries S24_LE, then S24_3LE. Force either layout with
+sampleFormat if necessary. Choose format = vorbis or format = flac with a
+matching sample rate for every output. FLAC is carried in Ogg, including
+when recording to a local file.
+
+With reconnect = yes (the default), a disconnected ALSA device is reopened
+by its configured name. Use a stable card name instead of a numeric index.
+The gap is omitted from the recording. A failed network output retries
+independently and sends fresh stream headers when it reconnects.
+
 AAC output
 ~~~~~~~~~~
 

@@ -157,7 +157,7 @@ Config :: read (    std::istream  & is  )
 
     for ( num = 0; !is.fail() && !is.eof(); ++num ) {
         is.getline( line, LINE_SIZE);
-        if ( is.eof() ) {
+        if ( is.eof() && is.gcount() == 0 ) {
             break;
         } else if ( is.fail() ) {
             throw Exception( __FILE__, __LINE__, "line too long", num);

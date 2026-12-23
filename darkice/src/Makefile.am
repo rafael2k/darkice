@@ -3,6 +3,7 @@ bin_PROGRAMS = darkice
 darkice_CXXFLAGS = \
  -O2 -pedantic -Wall \
  $(DEBUG_CXXFLAGS) \
+ $(OPENSSL_CFLAGS) \
  $(PTHREAD_CFLAGS) \
  $(LAME_CFLAGS) \
  $(VORBIS_CFLAGS) \
@@ -18,6 +19,7 @@ darkice_CXXFLAGS = \
  $(SRC_CFLAGS)
 
 darkice_LDADD = \
+ $(OPENSSL_LIBS) \
  $(PTHREAD_LIBS) \
  $(LAME_LIBS) \
  $(VORBIS_LIBS) \

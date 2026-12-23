@@ -300,6 +300,17 @@ Mount point for the stream on the server
 Optional values:
 
 .TP
+.I tls
+Set to yes for a direct TLS connection to an Icecast 2 source listener.
+Use the TLS port configured by the server operator. The default is no.
+A server name prefixed with tls:// also requires TLS. DarkIce checks the
+server certificate and the configured hostname or IP address before
+sending the source login. Requires an OpenSSL-enabled build.
+.TP
+.I tlsCaFile
+Optional path to a PEM file of trusted CA certificates for this output.
+If omitted, OpenSSL uses the system trust store. Requires TLS.
+.TP
 .I sampleRate
 The sample rate of the encoded output. If not specified, defaults
 to the value of the input sample rate.  Please note that Ogg Opus

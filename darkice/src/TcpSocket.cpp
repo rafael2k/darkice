@@ -93,6 +93,11 @@
 #include <poll.h>
 #include <cstdio>
 #include <memory>
+#ifdef HAVE_OPENSSL
+#include <openssl/ssl.h>
+#include <openssl/err.h>
+#include <openssl/x509v3.h>
+#endif
 #include "Util.h"
 #include "Exception.h"
 #include "TcpSocket.h"
@@ -147,6 +152,12 @@ TcpSocket :: strip ( void)
 TcpSocket :: TcpSocket (  const TcpSocket &    ss )    
                 : Source( ss), Sink( ss )
 {
+#ifdef HAVE_OPENSSL
+    if (ss.tls && ss.isOpen())
+        throw Exception(__FILE__, __LINE__, "cannot duplicate an active TLS session");
+    tls = ss.tls;
+    caFile = ss.caFile;
+#endif
     init(ss.host, ss.port);
     if (ss.isOpen() && (sockfd = dup(ss.sockfd)) < 0) {
         strip();
@@ -162,9 +173,65 @@ TcpSocket :: operator=(const TcpSocket &ss)
         std::swap(host, copy.host);
         std::swap(port, copy.port);
         std::swap(sockfd, copy.sockfd);
+#ifdef HAVE_OPENSSL
+        std::swap(tls, copy.tls);
+        caFile.swap(copy.caFile);
+        std::swap(session, copy.session);
+#endif
     }
     return *this;
 }
+
+void
+TcpSocket :: enableTls(const char *ca)
+{
+#ifdef HAVE_OPENSSL
+    if (isOpen()) throw Exception(__FILE__, __LINE__, "socket already open");
+    tls = true;
+    caFile = ca ? ca : "";
+#else
+    throw Exception(__FILE__, __LINE__, "TLS requires DarkIce built with OpenSSL");
+#endif
+}
+
+#ifdef HAVE_OPENSSL
+void
+TcpSocket :: startTls()
+{
+    ERR_clear_error();
+    std::unique_ptr<SSL_CTX, decltype(&SSL_CTX_free)> ctx(
+        SSL_CTX_new(TLS_client_method()), SSL_CTX_free);
+    if (!ctx || SSL_CTX_set_min_proto_version(ctx.get(), TLS1_2_VERSION) != 1)
+        throw Exception(__FILE__, __LINE__, "TLS context initialization failed");
+    SSL_CTX_set_verify(ctx.get(), SSL_VERIFY_PEER, nullptr);
+    int trusted = caFile.empty() ? SSL_CTX_set_default_verify_paths(ctx.get())
+                                 : SSL_CTX_load_verify_locations(ctx.get(), caFile.c_str(), nullptr);
+    if (trusted != 1)
+        throw Exception(__FILE__, __LINE__, "cannot load TLS CA certificates");
+
+    std::unique_ptr<SSL, decltype(&SSL_free)> ssl(SSL_new(ctx.get()), SSL_free);
+    if (!ssl || SSL_set_fd(ssl.get(), sockfd) != 1)
+        throw Exception(__FILE__, __LINE__, "TLS socket setup failed");
+
+    unsigned char address[16];
+    if (inet_pton(AF_INET, host, address) == 1 || inet_pton(AF_INET6, host, address) == 1) {
+        if (X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(ssl.get()), host) != 1)
+            throw Exception(__FILE__, __LINE__, "TLS IP verification setup failed");
+    } else {
+        SSL_set_hostflags(ssl.get(), X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+        if (SSL_set_tlsext_host_name(ssl.get(), host) != 1 || SSL_set1_host(ssl.get(), host) != 1)
+            throw Exception(__FILE__, __LINE__, "TLS hostname verification setup failed");
+    }
+    if (SSL_connect(ssl.get()) != 1) {
+        long result = SSL_get_verify_result(ssl.get());
+        if (result != X509_V_OK)
+            throw Exception(__FILE__, __LINE__, "TLS certificate verification failed: ",
+                            X509_verify_cert_error_string(result));
+        throw Exception(__FILE__, __LINE__, "TLS handshake failed");
+    }
+    session = ssl.release();
+}
+#endif
 
 static int connectAddress(const sockaddr *addr, socklen_t len)
 {
@@ -234,6 +301,16 @@ TcpSocket :: open ( void )
     int error = errno;
 #endif
     if (!isOpen()) throw Exception(__FILE__, __LINE__, "connect error", error);
+#ifdef HAVE_OPENSSL
+    if (tls) {
+        try {
+            startTls();
+        } catch (...) {
+            close();
+            throw;
+        }
+    }
+#endif
     return true;
 }
 
@@ -254,6 +331,9 @@ TcpSocket :: canRead (      unsigned int    sec,
         return false;
     }
 
+#ifdef HAVE_OPENSSL
+    if (session && SSL_pending(session)) return true;
+#endif
     FD_ZERO( &fdset);
     FD_SET( sockfd, &fdset);
 
@@ -289,6 +369,17 @@ TcpSocket :: read (     void          * buf,
         return 0;
     }
 
+#ifdef HAVE_OPENSSL
+    if (session) {
+        size_t n;
+        ERR_clear_error();
+        if (SSL_read_ex(session, buf, len, &n) == 1) return n;
+        SSL_free(session);
+        session = nullptr;
+        close();
+        throw Exception(__FILE__, __LINE__, "TLS receive failed");
+    }
+#endif
     do {
         ret = recv(sockfd, buf, len, 0);
     } while (ret < 0 && errno == EINTR);
@@ -352,6 +443,18 @@ TcpSocket :: write (    const void    * buf,
         return 0;
     }
 
+#ifdef HAVE_OPENSSL
+    if (session) {
+        if (!len) return 0;
+        size_t n;
+        ERR_clear_error();
+        if (SSL_write_ex(session, buf, len, &n) == 1) return n;
+        SSL_free(session);
+        session = nullptr;
+        close();
+        throw Exception(__FILE__, __LINE__, "TLS send failed");
+    }
+#endif
     do {
 #ifdef HAVE_MSG_NOSIGNAL
         ret = send(sockfd, buf, len, MSG_NOSIGNAL);
@@ -378,7 +481,13 @@ TcpSocket :: close ( void )
         return;
     }
 
-    flush();
+#ifdef HAVE_OPENSSL
+    if (session) {
+        SSL_shutdown(session);
+        SSL_free(session);
+        session = nullptr;
+    }
+#endif
     ::close( sockfd);
     sockfd = -1;
 }

@@ -317,6 +317,8 @@ DarkIce :: configIceCast (  const Config      & config,
             throw Exception(__FILE__, __LINE__, "24-bit input requires Vorbis or FLAC output: ", stream);
         }
 
+        if (cs->get("tls") || cs->get("tlsCaFile"))
+            throw Exception(__FILE__, __LINE__, "TLS is available for Icecast 2 only");
 #if !defined HAVE_LAME_LIB && !defined HAVE_TWOLAME_LIB
         throw Exception( __FILE__, __LINE__,
                          "DarkIce not compiled with lame or twolame support, "
@@ -616,6 +618,19 @@ DarkIce :: configIceCast2 (  const Config      & config,
         }
 
         server      = cs->getForSure( "server", " missing in section ", stream);
+        const char *tls = cs->get("tls");
+        const char *caFile = cs->get("tlsCaFile");
+        // DarkSnow uses the prefix so older DarkIce versions cannot silently
+        // ignore the TLS setting and send a password over a plaintext socket.
+        bool tlsPrefix = Util::strEq(server, "tls://", 6);
+        if (tlsPrefix) server += 6;
+        if (!*server || (tls && !Util::strEq(tls, "yes") && !Util::strEq(tls, "no")))
+            throw Exception(__FILE__, __LINE__, "specify a server and use tls = yes or no");
+        if (tlsPrefix && tls && Util::strEq(tls, "no"))
+            throw Exception(__FILE__, __LINE__, "tls:// conflicts with tls = no");
+        bool useTls = tlsPrefix || (tls && Util::strEq(tls, "yes"));
+        if (caFile && (!*caFile || !useTls))
+            throw Exception(__FILE__, __LINE__, "tlsCaFile requires TLS and a PEM file");
         str         = cs->getForSure( "port", " missing in section ", stream);
         port        = Util::strToL( str);
         password    = cs->getForSure("password"," missing in section ",stream);
@@ -662,6 +677,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
 
         // streaming related stuff
         audioOuts[u].socket = new TcpSocket( server, port);
+        if (useTls) audioOuts[u].socket->enableTls(caFile);
         audioOuts[u].server = new IceCast2( audioOuts[u].socket.get(),
                                             username,
                                             password,
@@ -867,6 +883,8 @@ DarkIce :: configShoutCast (    const Config      & config,
             throw Exception(__FILE__, __LINE__, "24-bit input requires Vorbis or FLAC output: ", stream);
         }
 
+        if (cs->get("tls") || cs->get("tlsCaFile"))
+            throw Exception(__FILE__, __LINE__, "TLS is available for Icecast 2 only");
 #ifndef HAVE_LAME_LIB
         throw Exception( __FILE__, __LINE__,
                          "DarkIce not compiled with lame support, "

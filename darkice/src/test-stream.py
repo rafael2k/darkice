@@ -38,8 +38,7 @@ port = {server.getsockname()[1]}
 mountPoint = test.opus
 password = test
 localDumpFile = {root}/dump.ogg
-{extra}
-''')
+{extra}''')
     return subprocess.Popen(['./darkice', '-c', cfg], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True,
                             env=dict(os.environ, ALSA_CONFIG_PATH=str(alsa)))
@@ -106,10 +105,67 @@ def reconnect(retry):
             proc.wait()
 
 
+def test_tls():
+    import ssl
+
+    with listen() as server:
+        proc = start(server, 'no', 'tls = invalid')
+        log = proc.communicate(timeout=10)[0]
+        assert proc.returncode == 1 and 'tls = yes or no' in log, log
+
+    if '#define HAVE_OPENSSL 1' not in Path('config.h').read_text():
+        with listen() as server:
+            proc = start(server, 'no', 'tls = yes')
+            log = proc.communicate(timeout=10)[0]
+            assert proc.returncode == 1 and 'built with OpenSSL' in log, log
+        return
+    if not shutil.which('openssl'):
+        return
+
+    cert = root / 'cert.pem'
+    key = root / 'key.pem'
+    subprocess.run(['openssl', 'req', '-new', '-x509', '-newkey', 'rsa:2048',
+                    '-nodes', '-days', '1', '-subj', '/CN=localhost',
+                    '-addext', 'subjectAltName=DNS:localhost',
+                    '-keyout', key, '-out', cert], check=True, stderr=subprocess.PIPE)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(cert, key)
+    names = []
+    ctx.set_servername_callback(lambda conn, name, ctx: names.append(name))
+    for host, trusted in [('localhost', False), ('127.0.0.1', True), ('localhost', True),
+                          ('tls://localhost', True)]:
+        with listen() as server:
+            extra = '' if host.startswith('tls://') else 'tls = yes'
+            if trusted:
+                extra += f'\ntlsCaFile = {cert}'
+            proc = start(server, 'no', extra, host)
+            try:
+                success = trusted and host.endswith('localhost')
+                with accept(server) as raw:
+                    try:
+                        with ctx.wrap_socket(raw, server_side=True) as conn:
+                            assert success, 'untrusted peer accepted'
+                            login(conn)
+                            audio(conn)
+                    except ssl.SSLError:
+                        if success:
+                            raise
+                log = proc.communicate(timeout=10)[0]
+                print(log)
+                if success:
+                    assert proc.returncode == 0 and names[-1] == 'localhost', log
+                else:
+                    assert proc.returncode == 1 and 'TLS certificate verification failed' in log, log
+            finally:
+                proc.kill()
+                proc.wait()
+
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     alsa = root / 'asound.conf'
     alsa.write_text('pcm.synth { type null }\n')
+    test_tls()
     reconnect('yes')
     reconnect('no')
 

@@ -36,9 +36,16 @@
 
 /* ============================================================ include files */
 
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
 #include "Source.h"
 #include "Sink.h"
 #include "Reporter.h"
+#include <string>
+#ifdef HAVE_OPENSSL
+#include <openssl/ossl_typ.h>
+#endif
 
 
 /* ================================================================ constants */
@@ -73,6 +80,12 @@ class TcpSocket : public Source, public Sink, public virtual Reporter
          *  Low-level socket descriptor.
          */
         int                 sockfd;
+#ifdef HAVE_OPENSSL
+        bool                tls = false;
+        std::string         caFile;
+        SSL               * session = nullptr;
+        void startTls();
+#endif
         
         /**
          *  Initialize the object.
@@ -186,6 +199,9 @@ class TcpSocket : public Source, public Sink, public virtual Reporter
         {
             return port;
         }
+
+        // Require a verified TLS session before any application data.
+        void enableTls(const char *ca);
 
         /**
          *  Open the TcpSocket.
