@@ -121,7 +121,9 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverterSmallFilter.h
 
 EXTRA_DIST = test-aac.py test-opus.py
-TESTS =
+check_PROGRAMS = test-buffered
+test_buffered_SOURCES = test-buffered.cpp BufferedSink.cpp Exception.cpp Reporter.cpp
+TESTS = test-buffered
 TEST_EXTENSIONS = .py
 PY_LOG_COMPILER = $(PYTHON3)
 if TEST_AAC
