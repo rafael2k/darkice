@@ -90,6 +90,33 @@ static gboolean exercise(gpointer unused) {
   gtk_button_clicked(GTK_BUTTON(button_stop));
   wait_for_stop();
 
+  set(combo_icecast, "Icecast 2 (TLS)");
+  set(combo_device, "hw:CARD=Audio,DEV=1");
+  set(combo_bitspersample, "24 (S24_3LE)");
+  g_assert_false(darkice_config_store(&error)); /* xaac expects 16 bits */
+  g_clear_error(&error);
+  set(combo_format, "ogg/flac");
+  g_assert_true(darksnow_config_store(saved, &error));
+  set(combo_icecast, "Icecast 2");
+  g_assert_true(darksnow_config_load(saved, &error));
+  g_assert_true(darkice_config_store(&error));
+  g_clear_pointer(&cfg, g_free);
+  g_assert_true(g_file_get_contents(darkice_cfg, &cfg, NULL, NULL));
+  g_assert_nonnull(strstr(cfg, "[icecast2-0]\n"));
+  g_assert_nonnull(strstr(cfg, "server = tls://localhost\n"));
+  g_assert_nonnull(strstr(cfg, "sampleFormat = S24_3LE\n"));
+  g_assert_nonnull(strstr(cfg, "bitsPerSample = 24\n"));
+  g_assert_nonnull(strstr(cfg, "format = flac\n"));
+
+  set(combo_bitspersample, "16");
+  set(combo_icecast, "Icecast 1");
+  g_assert_true(darkice_config_store(&error));
+  g_clear_pointer(&cfg, g_free);
+  g_assert_true(g_file_get_contents(darkice_cfg, &cfg, NULL, NULL));
+  g_assert_nonnull(strstr(cfg, "[icecast-0]\n"));
+  g_assert_nonnull(strstr(cfg, "format = mp3\n"));
+
+  set(combo_format, "xaac");
   set(combo_icecast, "File");
   set(entry_localdump, "/tmp/test recording.loas");
   set(combo_verbosity, "9");

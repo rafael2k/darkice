@@ -110,6 +110,8 @@ class FileSink : public Sink, public virtual Reporter
          *  Low-level file descriptor for the file represented by this object.
          */
         int         fileDescriptor;
+        // A reconnect reopens the same recording within this session.
+        bool        openedOnce = false;
 
         /**
          *  Actual filename f.e. when using fileAddDate.

@@ -17,6 +17,7 @@ jobs:
     - run: |
         sudo apt-get update && \
         sudo apt-get install -y \
+          libssl-dev openssl \
           ffmpeg \
           libogg-dev \
           libvorbis-dev \
@@ -24,6 +25,7 @@ jobs:
           libopus-dev \
           libfaac-dev \
           libfdk-aac-dev \
+          libmp3lame-dev \
           libtwolame-dev \
           libasound2-dev \
           libpulse-dev \
@@ -33,7 +35,7 @@ jobs:
       run: ./autogen.sh
       working-directory: ./darkice
     - name: configure
-      run: ./configure
+      run: ./configure --with-openssl --with-lame
       working-directory: ./darkice
     - name: make
       run: make -j
@@ -76,6 +78,6 @@ jobs:
         prefix="$RUNNER_TEMP/aac"
         export PKG_CONFIG_PATH="$prefix/lib/pkgconfig" LD_LIBRARY_PATH="$prefix/lib"
         ./autogen.sh --with-alsa --with-faac --with-faac-prefix="$prefix" \
-          --with-fdkaac --with-fdk-xhe-aac --without-samplerate
+          --with-fdkaac --with-fdk-xhe-aac --without-samplerate --without-openssl
         make -j4
         FDK_AAC_DEC="$prefix/bin/aac-dec" TEST_FAAC_SBR=1 TEST_FULL_FDK=1 make check VERBOSE=1

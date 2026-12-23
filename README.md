@@ -33,11 +33,13 @@ sudo apt install build-essential autoconf automake libtool pkg-config libasound2
 (cd darkice && ./autogen.sh --with-alsa --with-opus && make -j4)
 ```
 
-The executable is `darkice/src/darkice`. The build also detects other installed audio and codec libraries. See the [build notes](darkice/README) for optional AAC support.
+The executable is `darkice/src/darkice`. The build also detects other installed audio and codec libraries. For Icecast 2 over TLS and both 24-bit output codecs, install `libssl-dev libflac-dev libvorbis-dev` and add `--with-openssl --with-flac --with-vorbis` to the Git build. Run `make -C darkice check` to test the enabled features. See the [build notes](darkice/README) for optional AAC support.
+
+For the C++ API reference, install Doxygen and Graphviz and run `(cd darkice && doxygen etc/doxygen.config)`. Open `darkice/doc/html/index.html`.
 
 ## Record a test clip
 
-Save this as `radio.cfg`. It records ten seconds from the default ALSA input to `test.opus` without a streaming server. Choose a new filename if you want to keep an existing recording.
+Copy [darkice.cfg](darkice/darkice.cfg) to `radio.cfg` or save the following example. It records ten seconds from the default ALSA input to `test.opus` without a streaming server. Choose a new filename if you want to keep an existing recording.
 
 ```ini
 [general]
@@ -81,7 +83,13 @@ bitrateMode = cbr
 bitrate = 96
 ```
 
-Run the same command and open `http://127.0.0.1:8000/radio.opus` in an Opus player. For a remote server, substitute its hostname in both places. To archive the outgoing stream, add `localDumpFile = archive.opus` to the Icecast section.
+Run the same command and open `http://127.0.0.1:8000/radio.opus` in an Opus player. This example sends credentials and audio in plain text. For remote streaming, use the TLS settings below with a compatible build. The listener URL may use a different port or hostname. To archive the outgoing stream, add `localDumpFile = archive.opus` to the Icecast section.
+
+### Features in the Git build after 1.7
+
+* **Icecast 2 over TLS** — Install `libssl-dev` and add `--with-openssl` when building. Set `server = tls://radio.example.org` and use the server’s TLS source port. DarkSnow offers **Icecast 2 (TLS)**. See the [build notes](darkice/README) for private CAs.
+* **24-bit ALSA capture** — Use `bitsPerSample = 24` with `format = vorbis` or `format = flac`. DarkIce detects the ALSA layout. Set `sampleFormat = S24_LE` or `sampleFormat = S24_3LE` to choose it explicitly.
+* **Recovery** — With `reconnect = yes` in `[general]`, DarkIce retries a disconnected ALSA device by name and restarts failed network outputs independently. Use a stable device name such as `hw:CARD=Audio,DEV=1`.
 
 ## Choose a codec
 
@@ -110,12 +118,13 @@ sudo apt install libgtk-3-dev gettext
 PATH="$PWD/darkice/src:$PATH" ./darkice-gui/darksnow
 ```
 
-Choose the server under **Server Options**, then select the capture device and encoder under **Audio Options**. Click **Start Streaming** and use **Show Details** to see DarkIce's output. DarkSnow saves its own profiles separately from the configuration passed to DarkIce. See the [DarkSnow guide](darkice-gui/README).
+Choose the server under **Server Options**, then select the capture device and encoder under **Audio Options**. Click **Start Streaming** and use **Show Details** to see DarkIce's output. DarkSnow saves its own profiles separately from the configuration passed to DarkIce. See the [DarkSnow guide](darkice-gui/README) or [manual em português](darkice-gui/documentation/README.pt_BR).
 
 ![DarkSnow Audio Options during a stereo Ogg Opus stream](darkice-gui/documentation/darksnow.png)
 
 ## Documentation and support
 
+- [Frequently asked questions](darkice/FAQ) · [Changes](darkice/ChangeLog) · [Building release archives](RELEASING.md)
 - [Command-line options](darkice/man/darkice.1) · [Configuration reference](darkice/man/darkice.cfg.5) · [Example configurations](darkice/darkice.cfg)
 - [Report an issue](https://github.com/rafael2k/darkice/issues) with your OS, DarkIce version, input device, codec and log output. Remove passwords from configs and logs before posting.
 - [DarkIce contributors](darkice/AUTHORS) · [DarkSnow credits](darkice-gui/documentation/CREDITS) · [DarkIce license](darkice/COPYING) · [DarkSnow license](darkice-gui/documentation/LICENSE)

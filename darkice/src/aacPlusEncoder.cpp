@@ -40,6 +40,7 @@
 
 
 
+#include <memory>
 #include "Exception.h"
 #include "Util.h"
 #include "aacPlusEncoder.h"
@@ -240,7 +241,8 @@ aacPlusEncoder :: write (  const void    * buf,
     unsigned char * b                = (unsigned char*) buf;
     unsigned int    processed        = len - (len % sampleSize);
     unsigned int    nSamples         = processed / sampleSize;
-    unsigned char * aacplusBuf          = (unsigned char *) malloc(maxOutputBytes);
+    std::unique_ptr<unsigned char[]> output(new unsigned char[maxOutputBytes]);
+    void *aacplusBuf = output.get();
     int             samples          = (int) nSamples * channels;
     int             processedSamples = 0;
 
@@ -264,7 +266,7 @@ aacPlusEncoder :: write (  const void    * buf,
     out_size = maxOutputBytes;
     out_elem_size = 1;
     out_buf.numBufs = 1;
-    out_buf.bufs = (void **)&aacplusBuf;
+    out_buf.bufs = &aacplusBuf;
     out_buf.bufferIdentifiers = &out_identifier;
     out_buf.bufSizes = &out_size;
     out_buf.bufElSizes = &out_elem_size;
@@ -371,14 +373,11 @@ aacPlusEncoder :: write (  const void    * buf,
             }
             
             if (out_args.numInSamples <= 0) {
-                free(aacplusBuf);
                 throw Exception(__FILE__, __LINE__, "fdk-aac consumed no samples");
             }
             processedSamples += out_args.numInSamples;
         }
     }
-
-    free(aacplusBuf);
 
     return processed;
 }

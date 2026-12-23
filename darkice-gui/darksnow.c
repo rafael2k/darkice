@@ -160,11 +160,11 @@ static void update_destination(GtkWidget *widget, gpointer data) {
   for (guint i = 0; i < G_N_ELEMENTS(network); i++)
     gtk_widget_set_sensitive(network[i], !file);
   gtk_widget_set_sensitive(entry_mountpoint, !file);
-  gboolean use_format = file || !strcmp(dest, "Icecast 2");
+  gboolean use_format = file || !strcmp(dest, "Icecast 2") || !strcmp(dest, "Icecast 2 (TLS)");
   gtk_widget_set_sensitive(combo_format, use_format);
   gtk_widget_set_tooltip_text(combo_format, use_format ?
       gettext("Choose xaac for xHE-AAC with FDK 3. Use Constant bitrate and 16-bit input.") :
-      gettext("DarkIce selects the format for this server."));
+      gettext("DarkSnow uses MP3 for Icecast 1 and Shoutcast."));
   gtk_entry_set_placeholder_text(GTK_ENTRY(entry_localdump),
                                  file ? gettext("Recording filename") : gettext("Optional"));
 }
@@ -172,7 +172,7 @@ static void update_destination(GtkWidget *widget, gpointer data) {
 static void create_form(GtkWidget *notebook) {
   GtkWidget *server = page(notebook, gettext("Server Options"));
   combo_icecast = field(server, 0, gettext("Streaming Destination: "), "Icecast 2",
-                        "Icecast 2|Icecast 1|Shoutcast|File");
+                        "Icecast 2|Icecast 2 (TLS)|Icecast 1|Shoutcast|File");
   entry_server = field(server, 1, gettext("Server: "), "", NULL);
   gtk_entry_set_placeholder_text(GTK_ENTRY(entry_server), "localhost");
   entry_port = field(server, 2, gettext("Port: "), "8000", NULL);
@@ -196,10 +196,10 @@ static void create_form(GtkWidget *notebook) {
       "default|pulseaudio|jack|jack_auto|hw:0,0|hw:0,1|hw:0,2|hw:1,0|hw:1,1|hw:1,2|/dev/dsp|/dev/dsp0|/dev/dsp1|/dev/dsp2|/dev/dsp3");
   combo_samplerate = field(audio, 1, gettext("SampleRate: "), "48000",
       "8000|11025|16000|22050|24000|32000|44100|48000|96000");
-  combo_bitspersample = field(audio, 2, gettext("Bits per Sample: "), "16", "16|8");
+  combo_bitspersample = field(audio, 2, gettext("Bits per Sample: "), "16", "16|24|24 (S24_LE)|24 (S24_3LE)|8");
   combo_channel = field(audio, 3, gettext("Number of channels: "), "1 - Mono", "1 - Mono|2 - Stereo");
   combo_format = field(audio, 4, gettext("Format: "), "ogg/vorbis",
-      "mp3|ogg/vorbis|ogg/opus|aac|aacp|xaac|mp2");
+      "mp3|ogg/vorbis|ogg/opus|ogg/flac|aac|aacp|xaac|mp2");
   g_autofree char *modes = g_strjoin("|", gettext("Constant"), gettext("Average"),
                                      gettext("Variable"), NULL);
   combo_bitratemode = field(audio, 5, gettext("BitRateMode: "), gettext("Constant"), modes);

@@ -4,49 +4,96 @@ Copyright (c) 2008, Ákos Maróy, akos@maroy.hu
 Copyright (c) 2009, Rafael Diniz, rafael@riseup.net
 
 
-Contents
---------
+Getting started
+---------------
 
-1. What is DarkIce?
-2. Compiling and installing
-3. Reporting crashes
+DarkIce captures live audio once and encodes it for one or more files,
+Icecast servers or Shoutcast servers. DarkSnow is the optional GTK 3
+interface. Downloads and source are at https://github.com/rafael2k/darkice.
 
+The development sources after 1.7 add Icecast 2 TLS, native 24-bit ALSA
+capture, Ogg FLAC file recording and recovery from device and stream loss.
+For a release, use the manual and sample shipped in its own archive.
 
-1. What is DarkIce?
--------------------
+Build and test
+--------------
 
-DarkIce is an IceCast, IceCast2 and ShoutCast live audio streamer. It
-takes audio input from a sound card and encodes it for one or more
-streaming servers or local files. Supported formats include MP3, MP2,
-Ogg Vorbis, Opus, FLAC, AAC, HE-AAC and xHE-AAC.
+For an ALSA and Opus build on Debian or Ubuntu, install the prerequisites.
 
-DarkIce website: http://www.darkice.org/
+    sudo apt install build-essential pkg-config libasound2-dev libogg-dev libopus-dev
 
+In the unpacked darkice-VERSION.tar.gz release directory, run
 
-2. Compiling and installing
----------------------------
+    ./configure --with-alsa --with-opus
+    make
+    make check
 
-On ubuntu, it's helpful to have some packages installed:
+For Git or GitHub's automatic source archives, also install autoconf,
+automake and libtool. In the darkice subdirectory, replace ./configure
+with ./autogen.sh using the same options. The script runs configure.
+Use ./configure --help to see all options. Run make install if desired.
 
-sudo apt install libmp3lame-dev libvorbis-dev pkg-config
+The build detects optional libraries. Request specific features explicitly
+to make configuration fail if a dependency is missing.
 
+    --with-openssl       OpenSSL for Icecast 2 TLS
+    --with-vorbis        libogg and libvorbis (see INSTALL.vorbis)
+    --with-flac          libFLAC with Ogg support
+    --with-lame          LAME for MP3 (see INSTALL.lame)
+    --with-twolame       TwoLAME for MP2
+    --with-faac          FAAC for AAC
+    --with-fdkaac        FDK-AAC for AAC and HE-AAC
+    --with-fdk-xhe-aac   fdk-xhe-aac for USAC
+    --with-samplerate    libsamplerate for rate conversion
+    --with-jack          JACK capture
+    --with-pulseaudio    PulseAudio capture
 
-On how to compile and install, please read the file INSTALL. If you're
-impatient, try:
+Run make check with Python 3 and ALSA available. The tests selected depend
+on the build. Install FFmpeg for decoding checks and the openssl command
+for the loopback TLS test. Run make distcheck to test a source archive.
 
-./configure
-make
+First recording
+---------------
 
-The executable built is src/darkice.
-To install, try as root:
+From the build directory, run as the user who owns the audio session.
 
-make install
+    src/darkice -v 3 -c darkice.cfg
 
+The example records ten seconds from the default ALSA input. It replaces
+test.opus in the current directory. Play the file before configuring a
+server. Copy darkice.cfg to a private file, set its permissions to 600
+and edit the copy. See darkice(1), darkice.cfg(5) and FAQ for details.
 
-For documentation, try:
+Icecast 2 over TLS
+~~~~~~~~~~~~~~~~~~
 
-man darkice
+Build with --with-openssl to require TLS support or --without-openssl
+to omit it. The default detects OpenSSL 1.1.1 or newer via pkg-config.
+Use a TLS-enabled source listener. In the [icecast2-0] section, set
 
+    server = tls://radio.example.org
+    port = 8443
+
+Use the port and name provided by the server operator. A plain server name
+with tls = yes is also supported by this version. Prefer the tls:// prefix
+for configurations shared with older versions that ignore unknown options.
+DarkIce verifies the certificate against the system trust store and checks
+the server identity before login. For a private CA, set tlsCaFile to the
+path of its PEM certificate bundle. There is no fallback to plaintext.
+
+Native 24-bit ALSA input
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use bitsPerSample = 24 with a hardware device such as hw:CARD=Audio,DEV=1.
+By default DarkIce tries S24_LE, then S24_3LE. Force either layout with
+sampleFormat if necessary. Choose format = vorbis or format = flac with a
+matching sample rate for every output. FLAC is carried in Ogg, including
+when recording to a local file.
+
+With reconnect = yes (the default), a disconnected ALSA device is reopened
+by its configured name. Use a stable card name instead of a numeric index.
+The gap is omitted from the recording. A failed network output retries
+independently and sends fresh stream headers when it reconnects.
 
 AAC output
 ~~~~~~~~~~
@@ -78,8 +125,8 @@ sends audio/usac and requests a random access point every second.
 The output uses the input channel count and sample rate. The optional
 liveLoudness sets FDK's live loudness level in LUFS (-31 to -10).
 
-For ADTS output, format = aac uses FAAC and defaults to AAC-LC. For
-file output use bitrateMode = abr. Format = aacp uses FDK-AAC and
+For ADTS output, format = aac uses FAAC and defaults to AAC-LC. Use
+bitrateMode = abr for file output. Format = aacp uses FDK-AAC and
 defaults to HE-AAC below 64 kbit/s and AAC-LC otherwise. Use
 bitrateMode = cbr. Either format accepts sbr = yes to force HE-AAC v1
 or sbr = no to force AAC-LC. HE-AAC with FAAC requires FAAC 2.0 or
@@ -99,33 +146,21 @@ output and enables SBR, so omit sbr or set it to yes. Players without
 PS support may play only the mono core. Omit both ps and sbr for xaac.
 
 
-3. Reporting crashes
---------------------
+Reporting problems
+------------------
 
-When DarkIce core dumps, please send the backtrace along with your error
-report to the darkice mailing list: http://www.freelists.org/list/darkice
-Alternatively you could file a bug report at http://www.darkice.org/
-To get the backtrace information, you need gdb, the GNU debugger:
+Check FAQ, then open an issue at https://github.com/rafael2k/darkice/issues.
+Include the version or Git revision, OS, configure options, device, encoder,
+steps to reproduce and the output of src/darkice -v 3 -c radio.cfg.
+Remove credentials and private URLs from configuration files and logs.
 
-1. configure and compile using the --with-debug option:
+For a crash, rebuild with debugging enabled and capture all thread stacks.
 
-./configure --with-debug=yes
-make clean all
+    ./configure --enable-debug
+    make clean
+    make
+    gdb --args src/darkice -c radio.cfg
+    (gdb) run
+    (gdb) thread apply all bt
 
-2. run darkice from within gdb:
-
-gdb src/darkice
-
-3. set parameters within gdb:
-
-(gdb) set args -c darkice.cfg
-
-4. run:
-
-(gdb) run
-
-5. after coredump, print the backtrace:
-
-(gdb) bt
-
-
+Review the backtrace for sensitive values before sharing it.

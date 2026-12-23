@@ -151,7 +151,8 @@ class JackDspSource : public AudioSource, public virtual Reporter
         /**
          *  Constructor.
          *
-         *  @param name the name of the jack device
+         *  @param name JACK connection mode (jack or jack_auto).
+         *  @param jackClientName client name to register with JACK.
          *  @param sampleRate samples per second (e.g. 44100 for 44.1kHz).
          *  @param bitsPerSample bits per sample (e.g. 16 bits).
          *  @param channels number of channels of the audio source

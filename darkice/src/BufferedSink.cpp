@@ -99,8 +99,7 @@ BufferedSink :: init (  Sink          * sink,
     this->bufferEnd    = buffer + bufferSize;
     this->inp          = buffer;
     this->outp         = buffer;
-    this->bOpen        = true;
-    this->openAttempts = 0; 
+    this->bOpen        = sink->isOpen();
 }
 
 
@@ -114,7 +113,6 @@ BufferedSink :: BufferedSink (  const BufferedSink &  buffer )
     this->peak         = buffer.peak;
     this->misalignment = buffer.misalignment;
     this->bOpen        = buffer.bOpen;
-    this->openAttempts = buffer.openAttempts; 
     memcpy( this->buffer, buffer.buffer, this->bufferSize);
 }
 
@@ -148,7 +146,6 @@ BufferedSink :: operator= (     const BufferedSink &  buffer )
         this->peak         = buffer.peak;
         this->misalignment = buffer.misalignment;
         this->bOpen        = buffer.bOpen;
-        this->openAttempts = buffer.openAttempts;
         memcpy( this->buffer, buffer.buffer, this->bufferSize);
     }
 
@@ -157,12 +154,7 @@ BufferedSink :: operator= (     const BufferedSink &  buffer )
 
 
 /*------------------------------------------------------------------------------
- *  Store bufferSize bytes into the buffer
- *  All data is consumed. The return value is less then bufferSize only
- *  if the BufferedSink's internal buffer is smaller than bufferSize,
- *  thus can't hold that much
- *  The data to be stored is treated as parts with chunkSize size
- *  Only full chunkSize sized parts are stored
+ *  Store whole chunks or report an overrun to the reconnecting worker.
  *----------------------------------------------------------------------------*/
 unsigned int
 BufferedSink :: store (     const void    * buffer,
@@ -171,7 +163,6 @@ BufferedSink :: store (     const void    * buffer,
     const unsigned char   * buf;
     unsigned int            size;
     unsigned int            i;
-    unsigned char         * oldInp;
 
     if ( !buffer ) {
         throw Exception( __FILE__, __LINE__, "buffer is null");
@@ -184,70 +175,19 @@ BufferedSink :: store (     const void    * buffer,
     unsigned int remaining = this->bufferSize - ( outp <= inp ? inp - outp : 
                              (bufferEnd - outp) + (inp - this->buffer) );
 
-    // react only to the first overrun whenever there is a series of overruns
-    if ( remaining + chunkSize <= bufferSize && remaining > chunkSize  ) {
-        reportEvent(3,"BufferedSink :: store, buffer overrun");
-        throw Exception( __FILE__, __LINE__,
-                         "buffer overrun");
+    // Keep a spare chunk so that a full ring cannot look empty.
+    size = bufferSize - bufferSize % chunkSize;
+    if (size >= remaining) {
+        reportEvent(1, "BufferedSink :: store, buffer overrun");
+        throw Exception(__FILE__, __LINE__, "buffer overrun");
     }
 
-    oldInp = inp;
-    buf    = (const unsigned char *) buffer;
-    
-    // adjust so it is a multiple of chunkSize
-    bufferSize -= bufferSize % chunkSize;
-
-    // cut the front of the supplied buffer if it wouldn't fit
-    if ( bufferSize > this->bufferSize ) {
-        size  = this->bufferSize - 1;
-        size -= size % chunkSize;       // keep it a multiple of chunkSize
-        buf  += bufferSize - size;
-    } else {
-        size = bufferSize;
-    }
-
-    // copy the data into the buffer
+    buf = static_cast<const unsigned char *>(buffer);
     i = bufferEnd - inp;
-    if ( (i % chunkSize) != 0 ) {
-        throw Exception( __FILE__, __LINE__, "copy quantity not aligned", i);
-    }
-
-    if ( size <= i ) {
-        // the place between inp and bufferEnd is
-        // big enough to hold the data
-        
-        memcpy( inp, buf, size);
-        inp = slidePointer( inp, size);
-
-        // adjust outp, lose the data that was overwritten, if any
-        if ( outp > oldInp && outp <= inp ) {
-            outp = slidePointer( inp, chunkSize);
-        }
-
-    } else {
-        // the place between inp and bufferEnd is not
-        // big enough to hold the data
-        // writing will take place in two turns, once from
-        // inp -> bufferEnd, then from buffer ->
-
-        memcpy( inp, buf, i);
-        buf += i;
-        i = size - i;
-        if ( (i % chunkSize) != 0 ) {
-            throw Exception(__FILE__, __LINE__, "copy quantity not aligned", i);
-        }
-        memcpy( this->buffer, buf, i);
-        inp = slidePointer( this->buffer, i);
-        
-        // adjust outp, lose the data that was overwritten, if any
-        if ( outp <= oldInp ) {
-            if ( outp < inp ) {
-                outp = slidePointer( inp, chunkSize);
-            }
-        } else {
-            outp = slidePointer( inp, chunkSize);
-        }
-    }
+    if (i > size) i = size;
+    memcpy(inp, buf, i);
+    if (size > i) memcpy(this->buffer, buf + i, size - i);
+    inp = slidePointer(slidePointer(inp, i), size - i);
 
     updatePeak();
 
@@ -271,7 +211,7 @@ BufferedSink :: store (     const void    * buffer,
 unsigned int
 BufferedSink :: write (    const void    * buf,
                            unsigned int    len )
-{
+try {
     unsigned int    length = 0;
     unsigned int    soFar = 0;
     unsigned char * b = (unsigned char *) buf;
@@ -288,27 +228,8 @@ BufferedSink :: write (    const void    * buf,
         return 0;
     }
     
-    if ( !sink->isOpen() && openAttempts < 10 ) {
-        // try to reopen underlying sink, because it has closed on its own
-        openAttempts++;
-        try {
-            if( sink->open() ) {
-                // if reopening succeeds, reset open attempts
-                openAttempts = 0;
-            }
-        } catch ( Exception &e ) {
-            reportEvent( 4,"BufferedSink :: write,",
-                         "couldn't reopen underlying sink, attempt",
-                         openAttempts, "/ 10" );
-        }
-        
-        if( openAttempts == 10 ) {
-            // all the attempts have been used, give up
-            close();
-            throw Exception( __FILE__, __LINE__,
-                             "reopen failed");
-        }
-    }
+    if (!sink->isOpen())
+        throw Exception(__FILE__, __LINE__, "underlying output closed");
 
     // make it a multiple of chunkSize
     len -= len % chunkSize;
@@ -335,12 +256,7 @@ BufferedSink :: write (    const void    * buf,
             soFar   = 0;
 
             while ( outp > inp && soFar < size && sink->canWrite( 0, 0) ) {
-                try {
-                    length  = sink->write( outp, size - soFar);
-                } catch (Exception &e) {
-                    length = 0;
-                    reportEvent(3,"Exception caught in BufferedSink :: write1");
-                }
+                length = sink->write(outp, size - soFar);
                 if (!length) break;
                 outp    = slidePointer( outp, length);
                 soFar  += length;
@@ -362,12 +278,7 @@ BufferedSink :: write (    const void    * buf,
             soFar   = 0;
 
             while ( soFar < size && sink->canWrite( 0, 0) ) {
-                try {
-                    length  = sink->write( outp, size - soFar);
-                } catch (Exception &e) {
-                    length = 0;
-                    reportEvent(3,"Exception caught in BufferedSink :: write2" );
-                }
+                length = sink->write(outp, size - soFar);
                 if (!length) break;
                 outp    = slidePointer( outp, length);
                 soFar  += length;
@@ -392,14 +303,9 @@ BufferedSink :: write (    const void    * buf,
     soFar = 0;
     if ( inp == outp ) { 
         while ( soFar < len && sink->canWrite( 0, 0) ) {
-            try {
-                length = sink->write( b + soFar, len - soFar);
-                if (!length) break;
-                soFar += length;
-            } catch (Exception &e) {
-                reportEvent(3,"Exception caught in BufferedSink :: write3");
-                break;
-            }
+            length = sink->write(b + soFar, len - soFar);
+            if (!length) break;
+            soFar += length;
         }
     }
     length = soFar;
@@ -417,6 +323,13 @@ BufferedSink :: write (    const void    * buf,
 
     // tell them we ate everything up to chunkSize alignment
     return len;
+} catch (const Exception &) {
+    // Drop the damaged stream. The connector must reopen the whole encoder
+    // and repeat the login and codec headers before writing fresh audio.
+    bOpen = false;
+    inp = outp = buffer;
+    sink->close();
+    throw;
 }
 
 

@@ -167,7 +167,7 @@ class Config : public virtual Referable
         }
 
         /**
-         *  Read a line of confiugration information.
+         *  Parse one configuration line.
          *
          *  @param line the line to read.
          *  @return true if the line was correct, false otherwise.
@@ -177,10 +177,9 @@ class Config : public virtual Referable
         addLine (   const char    * line )              ;
 
         /**
-         *  Read a line of confiugration information.
+         *  Read configuration sections and their settings from a stream.
          *
          *  @param is the input stream to read from
-         *  @return true if the line was correct, false otherwise.
          *  @exception Exception
          */
         virtual void

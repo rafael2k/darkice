@@ -251,8 +251,11 @@ IceCast2 :: sendLogin ( void )
     sink->flush();
 
     // read the response, expected response begins with responseOK
-    if ( (len = source->read( resp, buflen )) < responseLen ) {
-        return false; // short read, no need to continue
+    len = 0;
+    while (len < responseLen) {
+        unsigned int n = source->read(resp + len, buflen - len);
+        if (!n) return false;
+        len += n;
     }
     resp[responseLen] = '\x00'; // end string, truncate to expected length
 
@@ -273,10 +276,6 @@ IceCast2 :: sendLogin ( void )
         throw Exception( __FILE__, __LINE__,
                          "Icecast2 - Unexpected response from server");
     }
-    
-    // suck anything that the other side has to say
-    while ( source->canRead( 0, 0) && 
-           (len = source->read( resp, buflen )));
     
     // all is well, we are connected
     return true;

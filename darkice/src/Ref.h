@@ -54,7 +54,7 @@
  *
  *  sample usage:
  *
- *  <pre>
+ *  @code
  *  #include "Ref.h"
  *  #include "Referable.h"
  *
@@ -68,7 +68,7 @@
  *
  *  ref1 = 0;      // 1 reference to a
  *  ref2 = 0;      // at this point object a is destroyed
- *  </pre>
+ *  @endcode
  *
  *  Based on Tima Saarinen's work,
  *  http://gamma.nic.fi/~timosa/comp/refcount.html

@@ -11,6 +11,17 @@ AC_PROG_INSTALL
 
 PKG_PROG_PKG_CONFIG
 
+AC_ARG_WITH([openssl],
+    AS_HELP_STRING([--with-openssl], [require OpenSSL for Icecast 2 TLS @<:@check@:>@]),
+    [], [with_openssl=check])
+AS_CASE([$with_openssl],
+    [check], [PKG_CHECK_MODULES([OPENSSL], [openssl >= 1.1.1], [], [:])],
+    [yes], [PKG_CHECK_MODULES([OPENSSL], [openssl >= 1.1.1])],
+    [no], [AC_MSG_NOTICE([building without Icecast 2 TLS])],
+    [AC_MSG_ERROR([use --with-openssl or --without-openssl])])
+AS_IF([test -n "$OPENSSL_LIBS"],
+    [AC_DEFINE([HAVE_OPENSSL], [1], [build with OpenSSL for Icecast 2 TLS])])
+
 dnl AC_STDC_HEADERS
 AC_HAVE_HEADERS(errno.h fcntl.h stdio.h stdlib.h string.h unistd.h limits.h)
 AC_HAVE_HEADERS(signal.h time.h sys/time.h sys/types.h sys/wait.h math.h)
@@ -259,6 +270,9 @@ AS_IF(test -n "$SRC_LIBS",
 AM_CONDITIONAL(HAVE_SRC_LIB, test -n "${SRC_LIBS}")
 
 AC_PATH_PROG([PYTHON3], [python3])
+AM_CONDITIONAL([TEST_ALSA], [test -n "$ALSA_LIBS"])
+AM_CONDITIONAL([TEST_PCM24], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
+    test -n "$FLAC_LIBS$VORBIS_LIBS"])
 AM_CONDITIONAL([TEST_OPUS], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" && test -n "$OPUS_LIBS"])
 AM_CONDITIONAL([TEST_AAC], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
     test -n "$FAAC_LIBS$FDKAAC_LIBS$FDKXHEAAC_LIBS"])

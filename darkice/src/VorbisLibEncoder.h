@@ -123,7 +123,7 @@ class VorbisLibEncoder : public AudioEncoder, public virtual Reporter
          */
 #ifdef HAVE_SRC_LIB
         SRC_STATE                     * converter;
-        SRC_DATA                      converterData;
+        SRC_DATA                      converterData = {};
 #else
         aflibConverter                * converter;
 #endif

@@ -13,6 +13,7 @@
 
 #include <cstring>
 #include <cstdlib>
+#include <vector>
 
 #include "Exception.h"
 #include "Util.h"
@@ -45,15 +46,15 @@ FlacLibEncoder :: init ( unsigned int compression )
 
     this->compression = compression;
 
-    if ( getInBitsPerSample() != 16 ) {
+    if ( getInBitsPerSample() != 16 && getInBitsPerSample() != 24 ) {
         throw Exception( __FILE__, __LINE__,
-                         "only 16 bits per sample supported at the moment",
+                         "FLAC requires 16 or 24 bits per sample",
                          getInBitsPerSample() );
     }
 
-    if ( getInChannel() != 2 ) {
+    if ( getInChannel() != 1 && getInChannel() != 2 ) {
         throw Exception( __FILE__, __LINE__,
-                         "only two channels supported at the moment",
+                         "FLAC requires mono or stereo",
                          getInChannel() );
     }
 
@@ -91,6 +92,7 @@ FlacLibEncoder :: open ( void )
 
     se = FLAC__stream_encoder_new();
     if (!se) {
+        getSink()->close();
         throw Exception( __FILE__, __LINE__,
                          "FLAC encoder creation error");
     }
@@ -105,6 +107,9 @@ FlacLibEncoder :: open ( void )
                    FlacLibEncoder::encoder_cb,
                    NULL, NULL, NULL, this);
     if (status != FLAC__STREAM_ENCODER_INIT_STATUS_OK) {
+        FLAC__stream_encoder_delete(se);
+        se = NULL;
+        getSink()->close();
         throw Exception( __FILE__, __LINE__,
                          "FLAC encoder initialisation failed");
     }
@@ -125,7 +130,15 @@ FlacLibEncoder :: encoder_cb (const FLAC__StreamEncoder *encoder,
                               uint32_t current_frame,
                               void *flacencoder ) {
     FlacLibEncoder *fle = (FlacLibEncoder*)flacencoder;
-    unsigned int written = fle->getSink()->write(buffer, len);
+    // Report failed writes through the libFLAC callback contract. The
+    // worker will restart the stream when process_interleaved fails.
+    unsigned int written;
+    try {
+        written = fle->getSink()->write(buffer, len);
+    } catch (const Exception &) {
+        return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+    }
+    if (written != len) return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
     // Write callback is called twice; once for the page header, once for the
     // page body. When page header is written, samples is 0.
     if (samples != 0) {
@@ -148,22 +161,19 @@ FlacLibEncoder :: write ( const void   * buf,
 
     unsigned int   bitsPerSample = getInBitsPerSample();
     unsigned char *b = (unsigned char*)buf;
-    const uint32_t samples = len>>1;
-    const uint32_t samples_per_channel = samples/getInChannel();
-    FLAC__int32 *buffer = new FLAC__int32[samples];
-
-    Util::conv<FLAC__int32>(bitsPerSample, b, len, buffer, isInBigEndian());
-
-    if (!FLAC__stream_encoder_process_interleaved(se, buffer,
-                                                  samples_per_channel)) {
-        const char *err = FLAC__stream_encoder_get_resolved_state_string(se);
-        size_t needed = snprintf(NULL, 0, "FLAC encoder error: %s", err) + 1;
-        char *msg = (char *)malloc(needed);
-        snprintf(msg, needed, "FLAC encoder error: %s", err);
-        throw Exception( __FILE__, __LINE__, msg);
+    const uint32_t samples = len / (bitsPerSample / 8);
+    const uint32_t samples_per_channel = samples / getInChannel();
+    std::vector<FLAC__int32> buffer(samples);
+    if (bitsPerSample == 24) {
+        for (uint32_t i = 0; i < samples; ++i)
+            buffer[i] = Util::readS24LE(b + 3*i);
+    } else {
+        Util::conv<FLAC__int32>(bitsPerSample, b, len, buffer.data(), isInBigEndian());
     }
-
-    delete[] buffer;
+    if (!FLAC__stream_encoder_process_interleaved(se, buffer.data(), samples_per_channel)) {
+        throw Exception(__FILE__, __LINE__, "FLAC encoder error: ",
+                        FLAC__stream_encoder_get_resolved_state_string(se));
+    }
     return this->written;
 }
 
@@ -176,13 +186,17 @@ FlacLibEncoder :: close ( void )
 {
     if ( isOpen() ) {
 
-        FLAC__stream_encoder_finish(se);
-        getSink()->flush();
+        bool finished = FLAC__stream_encoder_finish(se);
         FLAC__stream_encoder_delete(se);
         se = NULL;
 
         encoderOpen = false;
 
+        if (!finished) {
+            getSink()->close();
+            throw Exception(__FILE__, __LINE__, "FLAC stream finalization failed");
+        }
+        getSink()->flush();
         getSink()->close();
     }
 }

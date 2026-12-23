@@ -127,6 +127,7 @@ FileSink :: init (  const char    * configName,
     fileName          = Util::strDup(name);
     addDate           = nameAddDate;
     this->fileDateFormat = fileDateFormat ? Util::strDup(fileDateFormat) : 0;
+    openedOnce        = false;
     fileDescriptor    = 0;
     fileNameActual    = 0;
 }
@@ -274,11 +275,12 @@ FileSink :: open ( void )
             fileNameActual = Util::strDup(fileName);
         }
     }
-    if ( (fileDescriptor = ::open( fileNameActual, O_WRONLY | O_TRUNC, 0)) == -1 ) {
+    int flags = O_WRONLY | (openedOnce ? O_APPEND : O_TRUNC);
+    if ( (fileDescriptor = ::open( fileNameActual, flags, 0)) == -1 ) {
         fileDescriptor = 0;
         return false;
     }
-
+    openedOnce = true;
     return true;
 }
 

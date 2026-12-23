@@ -43,6 +43,7 @@
 #include "Exception.h"
 #include "MultiThreadedConnector.h"
 #include "Util.h"
+#include <vector>
 
 
 /* ===================================================  local data structures */
@@ -68,6 +69,7 @@ void
 MultiThreadedConnector :: init ( bool    reconnect )    
 {
     this->reconnect = reconnect;
+    running = false;
 
     pthread_mutex_init( &mutexProduce, 0);
     pthread_cond_init( &condProduce, 0);
@@ -81,10 +83,7 @@ MultiThreadedConnector :: init ( bool    reconnect )
 void
 MultiThreadedConnector :: strip ( void )                
 {
-    if ( threads ) {
-        delete[] threads;
-        threads = 0;
-    }
+    if (threads) close();
 
     pthread_cond_destroy( &condProduce);
     pthread_mutex_destroy( &mutexProduce);
@@ -99,43 +98,17 @@ MultiThreadedConnector :: MultiThreadedConnector (
                                                             
             : Connector( connector)
 {
-    reconnect       = connector.reconnect;
-    mutexProduce    = connector.mutexProduce;
-    condProduce     = connector.condProduce;
-
-    if ( threads ) {
-        delete[] threads;
-    }
-    threads = new ThreadData[numSinks];
-    for ( unsigned int  i = 0; i < numSinks; ++i ) {
-        threads[i] = connector.threads[i];
-    }
+    init(connector.reconnect);
 }
 
-
-/*------------------------------------------------------------------------------
- *  Assignment operator
- *----------------------------------------------------------------------------*/
 MultiThreadedConnector &
 MultiThreadedConnector :: operator= ( const MultiThreadedConnector & connector )
-                                                            
 {
-    if ( this != &connector ) {
-        Connector::operator=( connector);
-
-        reconnect       = connector.reconnect;
-        mutexProduce    = connector.mutexProduce;
-        condProduce     = connector.condProduce;
-
-        if ( threads ) {
-            delete[] threads;
-        }
-        threads = new ThreadData[numSinks];
-        for ( unsigned int  i = 0; i < numSinks; ++i ) {
-            threads[i] = connector.threads[i];
-        }
+    if (this != &connector) {
+        if (threads) close();
+        Connector::operator=(connector);
+        reconnect = connector.reconnect;
     }
-
     return *this;
 }
 
@@ -198,7 +171,8 @@ MultiThreadedConnector :: open ( void )
 
         delete[] threads;
         threads = 0;
-
+        pthread_attr_destroy(&threadAttr);
+        Connector::close();
         return false;
     }
 
@@ -216,130 +190,99 @@ MultiThreadedConnector :: transfer ( unsigned long       bytes,
                                      unsigned int        usec )
                                                             
 {   
-    unsigned int        b;
+    if (!numSinks || !bufSize) return 0;
+    std::vector<unsigned char> buffer(bufSize);
+    unsigned long transferred = 0;
+    while (!bytes || transferred < bytes) {
+        // No worker uses the previous block after the completion barrier.
+        // Capture may block, retry a removed device, or throw.
+        if (!source->canRead(sec, usec)) break;
+        unsigned int limit = bufSize;
+        if (bytes && bytes - transferred < limit) limit = bytes - transferred;
+        unsigned int count = source->read(buffer.data(), limit);
+        if (!count) break;
 
-    if ( numSinks == 0 ) {
-        return 0;
-    }
+        pthread_mutex_lock(&mutexProduce);
+        dataBuffer = buffer.data();
+        dataSize = count;
+        for (unsigned int i = 0; i < numSinks; ++i)
+            threads[i].isDone = !threads[i].accepting;
+        pthread_cond_broadcast(&condProduce);
 
-    if ( bufSize == 0 ) {
-        return 0;
-    }
-
-    dataBuffer   = new unsigned char[bufSize];
-    dataSize     = 0;
-
-    reportEvent( 6, "MultiThreadedConnector :: transfer, bytes", bytes);
-
-    for ( b = 0; !bytes || b < bytes; ) {
-        if ( source->canRead( sec, usec) ) {
-            unsigned int        i;
-
-            pthread_mutex_lock( &mutexProduce);
-            dataSize = source->read( dataBuffer, bufSize);
-            b       += dataSize;
-
-            // check for EOF
-            if ( dataSize == 0 ) {
-                reportEvent( 3, "MultiThreadedConnector :: transfer, EOF");
-                pthread_mutex_unlock( &mutexProduce);
-                break;
+        // A reconnecting output skips blocks. Pause only if all outputs
+        // are offline, so a healthy recording or second station keeps going.
+        while (running) {
+            bool done = true, active = false;
+            for (unsigned int i = 0; i < numSinks; ++i) {
+                done &= threads[i].isDone;
+                active |= threads[i].accepting;
             }
-
-            for ( i = 0; i < numSinks; ++i ) {
-                threads[i].isDone = false;
-            }
-
-            // tell sink threads that there is some data available
-            pthread_cond_broadcast( &condProduce);
-
-            // wait for all sink threads to get done with this data
-            while ( true ) {
-                for ( i = 0; i < numSinks && threads[i].isDone; ++i );
-                if ( i == numSinks ) {
-                    break;
-                }
-                pthread_cond_wait( &condProduce, &mutexProduce);
-            }
-            pthread_mutex_unlock( &mutexProduce);
-        } else {
-            reportEvent( 3, "MultiThreadedConnector :: transfer, can't read");
-            break;
+            if (done && (active || (bytes && count == bytes - transferred))) break;
+            pthread_cond_wait(&condProduce, &mutexProduce);
         }
+        bool failed = !running;
+        pthread_mutex_unlock(&mutexProduce);
+        if (failed)
+            throw Exception(__FILE__, __LINE__, "output failed and reconnect is disabled");
+        transferred += count;
     }
-
-    delete[] dataBuffer;
-    return b;
+    return transferred;
 }
 
-
-/*------------------------------------------------------------------------------
- *  The function for each thread.
- *  Read the presented data
- *----------------------------------------------------------------------------*/
 void
-MultiThreadedConnector :: sinkThread( int       ixSink )
+MultiThreadedConnector :: sinkThread(int ixSink)
 {
-    ThreadData    * threadData = &threads[ixSink];
-    Sink          * sink       = sinks[ixSink].get();
+    ThreadData &worker = threads[ixSink];
+    Sink *sink = sinks[ixSink].get();
+    pthread_mutex_lock(&mutexProduce);
+    while (running) {
+        while (running && worker.isDone)
+            pthread_cond_wait(&condProduce, &mutexProduce);
+        if (!running) break;
 
-    while ( running ) {
-        // wait for some data to become available
-        pthread_mutex_lock( &mutexProduce);
-        while ( running && threadData->isDone ) {
-            pthread_cond_wait( &condProduce, &mutexProduce);
-        }
-        if ( !running ) {
-            pthread_mutex_unlock( &mutexProduce);
-            break;
-        }
-
-        if ( threadData->cut) {
-            sink->cut();
-            threadData->cut = false;
-        }
-
-        if ( threadData->accepting ) {
-            if ( sink->canWrite( 0, 0) ) {
-                try {
-                    sink->write( dataBuffer, dataSize);
-                } catch ( Exception     & e ) {
-                    // something wrong. don't accept more data, try to
-                    // reopen the sink next time around
-                    threadData->accepting = false;
-                }
-            } else {
-                reportEvent( 4,
-                            "MultiThreadedConnector :: sinkThread can't write ",
-                             ixSink);
-                // don't care if we can't write
+        try {
+            if (worker.cut) {
+                worker.cut = false;
+                sink->cut();
             }
+            if (sink->canWrite(0, 0))
+                sink->write(dataBuffer, dataSize);
+        } catch (const Exception &e) {
+            reportEvent(1, "Output failed", ixSink, e.getDescription());
+            worker.accepting = false;
+            if (!reconnect) running = false;
         }
-        threadData->isDone = true;
-        pthread_cond_broadcast( &condProduce);
-        pthread_mutex_unlock( &mutexProduce);
+        worker.isDone = true;
+        pthread_cond_broadcast(&condProduce);
 
-        if ( !threadData->accepting ) {
-            if ( reconnect ) {
-                reportEvent( 4,
-                           "MultiThreadedConnector :: sinkThread reconnecting ",
-                            ixSink);
-                // if we're not accepting, try to reopen the sink
-                try {
-                    sink->close();
-                    Util::sleep(1L, 0L);
-                    sink->open();
-                    sched_yield();
-                    threadData->accepting = sink->isOpen();
-                } catch ( Exception   & e ) {
-                    // don't care, just try and try again
-                }
-            } else {
-                // if !reconnect, just stop the connector
-                running = false;
+        // Never hold the producer mutex across close, retry delays, DNS,
+        // TCP connection setup or the source login.
+        while (running && !worker.accepting) {
+            pthread_mutex_unlock(&mutexProduce);
+            try {
+                sink->close();
+            } catch (const Exception &e) {
+                reportEvent(2, "Output cleanup", ixSink, e.getDescription());
+            }
+            Util::sleep(1L, 0L);
+            pthread_mutex_lock(&mutexProduce);
+            if (!running) break;
+            pthread_mutex_unlock(&mutexProduce);
+            bool opened = false;
+            try {
+                opened = sink->open() && sink->isOpen();
+            } catch (const Exception &e) {
+                reportEvent(1, "Output reconnect failed", ixSink, e.getDescription());
+            }
+            pthread_mutex_lock(&mutexProduce);
+            worker.accepting = opened;
+            if (opened) {
+                reportEvent(1, "Output reconnected", ixSink);
+                pthread_cond_broadcast(&condProduce);
             }
         }
     }
+    pthread_mutex_unlock(&mutexProduce);
 }
 
 
@@ -349,6 +292,7 @@ MultiThreadedConnector :: sinkThread( int       ixSink )
 void
 MultiThreadedConnector :: cut ( void )                      throw ()
 {
+    if (!threads) return;
     for ( unsigned int i = 0; i < numSinks; ++i ) {
         threads[i].cut = true;
     }
@@ -368,6 +312,7 @@ MultiThreadedConnector :: close ( void )
 {
     unsigned int    i;
 
+    if (!threads) return;
     // signal to stop for all threads
     pthread_mutex_lock( &mutexProduce);
     running = false;
@@ -379,7 +324,8 @@ MultiThreadedConnector :: close ( void )
         pthread_join( threads[i].thread, 0);
     }
     pthread_attr_destroy( &threadAttr);
-
+    delete[] threads;
+    threads = 0;
     Connector::close();
 }
 
@@ -394,7 +340,7 @@ MultiThreadedConnector :: ThreadData :: threadFunction( void  * param )
     int sched_type;
     ThreadData     * threadData = (ThreadData*) param;
     
-    pthread_getschedparam( threadData->thread, &sched_type, &sched );
+    pthread_getschedparam( pthread_self(), &sched_type, &sched );
 
     reportEvent( 5,
                  "MultiThreadedConnector :: ThreadData :: threadFunction, "
@@ -408,9 +354,9 @@ MultiThreadedConnector :: ThreadData :: threadFunction( void  * param )
     );
 
     sched.sched_priority = 1;
-    pthread_setschedparam( threadData->thread, SCHED_FIFO, &sched);
+    pthread_setschedparam( pthread_self(), SCHED_FIFO, &sched);
 
-    pthread_getschedparam( threadData->thread, &sched_type, &sched );
+    pthread_getschedparam( pthread_self(), &sched_type, &sched );
     reportEvent( 5,
                  "MultiThreadedConnector :: ThreadData :: threadFunction, "
                  "now is (thread, priority, type): ",

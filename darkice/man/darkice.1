@@ -1,89 +1,63 @@
-.TH darkice 1 "April 3, 2024" "DarkIce" "DarkIce live audio streamer"
+.TH DARKICE 1 "December 2026" "DarkIce" "User Commands"
 .SH NAME
-darkice \- an icecast / shoutcast live audio streamer
+darkice \- capture, encode and stream live audio
 .SH SYNOPSIS
 .B darkice
-[options] -c config.file
+.RB [ \-c " file" ]
+.RB [ \-v " level" ]
+.br
+.B darkice \-h
 .SH DESCRIPTION
+DarkIce captures one audio input and sends it to one or more Icecast or
+Shoutcast servers or local files. Each destination can use its own encoder.
+Available inputs and encoders depend on the libraries found at build time.
 .PP
-DarkIce as a live audio streamer. It records audio from an audio interface
-(e.g. sound card), encodes it and sends it to a streaming server.
-
-DarkIce can record from:
-
-    * OSS audio devices
-    * ALSA audio devices
-    * Solaris audio interface
-    * Jack sources
-    * PulseAudio sources
-
-DarkIce can encode in the following formats:
-
-    * mp3 - using the lame library
-    * mp2 - using the twolame library
-    * Ogg Vorbis
-    * Ogg Opus
-    * Ogg FLAC
-    * AAC-LC and HE-AAC v1 - using FAAC or FDK-AAC
-    * HE-AAC v2 (parametric stereo) - using FDK-AAC
-    * xHE-AAC (USAC) - using fdk-xhe-aac from FDK-AAC 3.0.0 or newer
-
-DarkIce can send the encoded stream to the following streaming servers:
-
-    * ShoutCast
-    * IceCast 1.3.x and 2.x
-    * Darwin Streaming Server
-
-Darkice runs on the following operating systems:
-
-    * FreeBSD
-    * Linux on intel and PowerPC
-    * MacOS X
-    * NetBSD / OpenBSD
-    * SUN Solaris
-
-.B DarkIce
-uses
-.SM POSIX
-real-time scheduling to keep up with sound card input.
-.SM POSIX
-real-time scheduling is only available if the program is run as root.
-Therefore it is recommended that
-.B DarkIce
-is run as root.
-
+Inputs include ALSA, JACK, PulseAudio, OSS and Solaris audio devices.
+Output formats include MP3, MP2, Ogg Vorbis, Ogg Opus, Ogg FLAC, AAC,
+HE-AAC and xHE-AAC. Icecast 2 sources can use TLS with an OpenSSL build.
+See
+.BR darkice.cfg (5)
+for device names, codec settings and examples.
 .SH OPTIONS
 .TP
-.BI "\-c " config.file
-Specifies what configuration file to use.
-If not specified, /etc/darkice.cfg will be used.
-
+.BI "\-c " file
+Read configuration from this file. The default is
+.IR /etc/darkice.cfg .
 .TP
-.BI "\-v " n
-Sets the verbosity level, between 0 and 10. 0 is silent, 10 is loud.
-Defaults to 1.
-
+.BI "\-v " level
+Set verbosity from 0 (silent) to 10 (most detail). The default is 1.
 .TP
-.BI "\-h "
-Prints the help page and exits.
-
-
-.SH NOTES
-When using the FLAC encoder with an icecast streamer, make sure to increase the
-.I <queue-size>
-setting.
-
-
-.SH BUGS
-Lots of bugs.
+.B \-h
+Display command help and exit.
+.SH EXAMPLES
+Run the sample configuration from a writable directory.
 .PP
-
-
-
+.nf
+darkice \-v 3 \-c darkice.cfg
+.fi
+.PP
+The sample records ten seconds of stereo audio from the default ALSA
+device and replaces test.opus. It requires an Opus-enabled build.
+For continuous streaming, edit a private copy and set duration to 0.
+.SH NOTES
+Run as the user who owns the audio session. If real-time scheduling is
+unavailable, set realtime = no in [general]. Restrict access to any
+configuration that contains passwords.
+.PP
+For high bitrate streams such as Ogg FLAC, check that the Icecast queue
+size and the network bandwidth can accommodate the encoded audio.
+.SH FILES
+.TP
+.I /etc/darkice.cfg
+Default configuration. If installed under another prefix, pass the
+configuration path explicitly with
+.BR \-c .
+.SH BUGS
+Report problems at https://github.com/rafael2k/darkice/issues with the
+version, configuration and relevant logs. Remove credentials first.
 .SH "SEE ALSO"
-darkice.cfg(5), icecast(1)
-
-
+.BR darkice.cfg (5),
+.BR darksnow (1)
 .SH AUTHOR
 Akos Maroy
 .I <darkeye@tyrell.hu>
@@ -124,48 +98,7 @@ Developed with contributions by
     Alessandro Beretta <alessandro.baretta@radiomaria.org>
     Roland Hermans <roland.hermans@omroepvenray.nl>
     Rafael Diniz <rafael@riseup.net>
-  
 .SH LINKS
-Project homepage:
-.I http://www.darkice.org/
-
-.B IceCast
-homepage:
-.I http://www.icecast.org/
-
-.B ShoutCast
-homepage:
-.I http://www.shoutcast.com/
-
-.B Darwin Streaming Server
-homepage:
-.I http://developer.apple.com/darwin/projects/streaming/
-
-.B Lame
-homepage:
-.I http://www.mp3dev.org/mp3/
-
-.B TwoLame
-homepage:
-.I http://www.twolame.org/
-
-.B Ogg Vorbis
-homepage:
-.I http://www.xiph.org/ogg/vorbis/
-
-.B Ogg Opus
-homepage
-.I http://www.opus-codec.org/
-
-.B faac
-homepage:
-.I https://github.com/FreewareAdvancedAudio/faac
-
-.B FDK-AAC
-homepage:
-.I https://github.com/mstorsjo/fdk-aac
-
-.B DarkSnow
-GTK front-end:
-.I http://darksnow.radiolivre.org/index.en.html
-written by Rafael Diniz
+Project, downloads and DarkSnow
+.br
+.I https://github.com/rafael2k/darkice

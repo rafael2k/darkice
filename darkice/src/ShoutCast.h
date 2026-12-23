@@ -151,8 +151,6 @@ class ShoutCast : public CastSink
          *  @param icq ICQ info string for the stream.
          *  @param streamDump an optional sink to dump the binary stream
          *                    data to.
-         *  @param bufferDuration duration of the BufferedSink buffer
-         *                        in seconds.
          *  @exception Exception
          */
         inline

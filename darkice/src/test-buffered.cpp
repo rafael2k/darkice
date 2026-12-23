@@ -37,5 +37,17 @@ int main() {
     buffer.flush();
     if (sink->bytes != "abcdefghijklm") return 1;
     buffer.write("nop", 3);
-    return sink->bytes == "abcdefghijklmnop" ? 0 : 1;
+    if (sink->bytes != "abcdefghijklmnop") return 1;
+
+    // Filling the ring exactly must fail, not look like an empty queue.
+    sink->limit = 0;
+    try {
+        buffer.write("abcdefghijkl", 12);
+        return 1;
+    } catch (const Exception &) {
+        if (buffer.isOpen() || !buffer.open()) return 1;
+    }
+    sink->limit = 1;
+    buffer.write("q", 1);
+    return sink->bytes == "abcdefghijklmnopq" ? 0 : 1;
 }

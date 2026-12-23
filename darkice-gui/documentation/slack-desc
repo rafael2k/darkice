@@ -6,14 +6,14 @@
 # customary to leave one space after the ':'.
 
        |-----handy-ruler------------------------------------------------------|
-darksnow: darksnow (streaming tool)
+darksnow: darksnow (GTK 3 desktop interface for DarkIce)
 darksnow:
-darksnow: Darksnow is a graphical interface written in GTK 3 for the darkice
-darksnow: live streamer.
+darksnow: Record live audio or stream to Icecast and Shoutcast.
+darksnow: Save station profiles and monitor DarkIce output.
 darksnow:
+darksnow: Requires DarkIce on PATH. Codec support depends on the
+darksnow: installed DarkIce build.
 darksnow:
-darksnow:
-darksnow:
-darksnow:
+darksnow: https://github.com/rafael2k/darkice
 darksnow:
 darksnow:

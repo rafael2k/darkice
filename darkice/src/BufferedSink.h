@@ -115,12 +115,6 @@ class BufferedSink : public Sink, public virtual Reporter
          */
         bool               bOpen;
          
-         /**
-          * Number of attempts so far to open underlying sink after it has
-          * closed on its own.
-          */
-        unsigned int       openAttempts;  
-
         /**
          *  Initialize the object.
          *
@@ -243,9 +237,7 @@ class BufferedSink : public Sink, public virtual Reporter
         }
 
         /**
-         *  Store data in the internal buffer. If there is not enough space,
-         *  discard all in the buffer and the beginning of the supplied
-         *  buffer if needed.
+         *  Store whole chunks in the internal buffer, throwing on overrun.
          *  
          *  @param buffer the data to store.
          *  @param bufferSize the amount of data to store in bytes.
@@ -331,7 +323,8 @@ class BufferedSink : public Sink, public virtual Reporter
         open ( void )
         {
             bOpen = sink->open();
-            openAttempts = 0;
+            misalignment = 0;
+            inp = outp = buffer;
             return bOpen;
         }
 
@@ -366,8 +359,7 @@ class BufferedSink : public Sink, public virtual Reporter
          *  Write data to the BufferedSink.
          *  Always reads the maximum number of chunkSize chunks buf
          *  holds. If the data can not be written to the underlying
-         *  stream, it is buffered. If the buffer overflows, the oldest
-         *  data is discarded.
+         *  stream, it is buffered. Overrun fails the current stream.
          *
          *  @param buf the data to write.
          *  @param len number of bytes to write from buf.

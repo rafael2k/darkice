@@ -1,5 +1,7 @@
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>DarkIce live audio streamer</title>
 </head>
 
@@ -14,22 +16,23 @@
 <td width="5" bgcolor="#1d103a"><img src="spacer.gif" width="5" alt=""></td>
 <td bgcolor="#1d103a">
 <img src="spacer.gif" width="422" height="1" alt=""><br>
-<font size="2" face="Lucida Console, Arial, Helvetica">
+<div style="font: small Arial, Helvetica, sans-serif">
 
 
 <h1 align="center">DarkIce</h1>
 
 <h2>1. What Is DarkIce?</h2>
-DarkIce is a live audio streamer. It records audio from an audio interface
-(e.g. sound card), encodes it and sends it to a streaming server.
+<p>DarkIce captures live audio and sends it to Icecast or Shoutcast.
+One input can feed several stations and a local recording at the same time.
+Use DarkIce from the command line or run DarkSnow, the GTK 3 desktop interface.</p>
 <br>
 DarkIce can record from:
 <ul>
     <li><a href="http://www.opensound.com/">OSS</a> audio devices</li>
     <li><a href="https://www.alsa-project.org/">ALSA</a> audio devices</li>
     <li>Solaris audio interface</li>
-    <li><a href="https://jackaudio.org/">Jack</a> sources</li>
-    <li>uLaw audio input through a serial interface</li>
+    <li><a href="https://jackaudio.org/">JACK</a> sources</li>
+    <li>PulseAudio sources</li>
     <li>CoreAudio (branch darkice-macosx)</li>
 </ul>
 <br>
@@ -47,50 +50,60 @@ DarkIce can encode in the following formats:
     <li>Ogg FLAC with libFLAC</li>
 </ul>
 <br>
-DarkIce can send the encoded stream to the following streaming servers:
+Streaming destinations include
 <ul>
-    <li><a href="https://www.shoutcast.com/">ShoutCast</a></li>
-    <li><a href="https://www.icecast.org/">IceCast</a> 1.3.x and 2.x</li>
+    <li><a href="https://www.shoutcast.com/">Shoutcast</a></li>
+    <li><a href="https://www.icecast.org/">Icecast</a> 1.3.x and 2.x</li>
     <li><a href="https://macosforge.github.io/dss/">Darwin
       Streaming Server</a></li>
-    <li>archive the encoded audio in files</li>
 </ul>
 <br>
-Darkice runs on the following operating systems:
+Platforms
 <ul>
     <li>FreeBSD</li>
     <li>Linux</li>
-    <li>MacOS X</li>
+    <li>macOS</li>
     <li>NetBSD / OpenBSD</li>
     <li>Solaris</li>
 </ul>
 <br>
-DarkIce initial author is
-<a href="mailto:darkeye@users.sourceforge.net">&Aacute;kos Mar&oacute;y</a>
-<br>
-DarkIce current author and maintainer is <a href="mailto:rafael@riseup.net">Rafael Diniz. </a>
-<br>
-<h2>2. Status</h2>
-DarkIce is considered stable, it has been used since fall 2000 in production 24 hours per day.
-<br>
-The latest version is <b>1.7</b>. See the
-<a href="https://github.com/rafael2k/darkice/blob/master/darkice/ChangeLog">ChangeLog</a>.
-<br>
-<a href="https://github.com/rafael2k/darkice/tree/master/darkice-gui">DarkSnow 0.8.0</a> is the optional GTK 3 frontend.
+<p>Original author
+<a href="mailto:darkeye@users.sourceforge.net">&Aacute;kos Mar&oacute;y</a><br>
+Maintainer <a href="mailto:rafael@riseup.net">Rafael Diniz</a></p>
+
+<h2>2. Releases and documentation</h2>
+<p>The <a href="https://github.com/rafael2k/darkice/releases/tag/v1.7">1.7 release</a>
+includes DarkIce 1.7 with xHE-AAC and DarkSnow 0.8.0.
+See the <a href="https://github.com/rafael2k/darkice/blob/v1.7/README.md">release guide</a>
+for a ten-second recording and an Icecast example.</p>
+<p>The development versions add verified TLS for Icecast 2, native 24-bit
+ALSA capture with Vorbis or FLAC, Ogg FLAC file recording and recovery
+from disconnected devices and streams. DarkSnow adds the corresponding
+TLS, audio format and sample layout choices.</p>
+<ul>
+<li><a href="https://github.com/rafael2k/darkice/blob/master/darkice/README">Build and AAC guide</a></li>
+<li><a href="https://github.com/rafael2k/darkice/blob/master/darkice/darkice.cfg">Example configuration</a></li>
+<li><a href="https://github.com/rafael2k/darkice/blob/master/darkice/man/darkice.cfg.5">Configuration reference</a></li>
+<li><a href="https://github.com/rafael2k/darkice/blob/master/darkice/FAQ">Frequently asked questions</a></li>
+<li>DarkSnow guides in <a href="https://github.com/rafael2k/darkice/blob/master/darkice-gui/README">English</a>
+and <a lang="pt-BR" href="https://github.com/rafael2k/darkice/blob/master/darkice-gui/documentation/README.pt_BR">português do Brasil</a></li>
+<li><a href="ChangeLog">ChangeLog</a></li>
+</ul>
 
 <h2>3. Discussion</h2>
 For questions &amp; feedback on DarkIce, please join the
 <a href="https://www.freelists.org/list/darkice">darkice-list</a>
 mailing list.
 <p>
-Should you find any issues with DarkIce, please submit a bug or feature
-request at darkice
-github <a href="https://github.com/rafael2k/darkice/issues">Issues</a> page.
+Report bugs and request features on
+<a href="https://github.com/rafael2k/darkice/issues">GitHub</a>.
+Include your version, operating system, audio device and relevant log
+messages. Remove passwords before posting.
 </p>
 
 <h2>4. Support</h2>
-If you feel that DarkIce is having a good effect on your online streaming radio, feel free to donate some money to allow further development.
-<b>Thank you! Btw, we already received a donation!</b>
+<p>Donations help support continued development. Thank you to everyone
+who contributes to DarkIce and DarkSnow.</p>
 
 <h2>5. Download</h2>
 <br>
@@ -103,9 +116,11 @@ and verify the <a href="https://github.com/rafael2k/darkice/releases/download/v1
 Unpack each archive and run <code>./configure &amp;&amp; make</code> in its directory.
 </p>
 <p>
-If you like to live on the edge, you can check the
-git repository at github:</p>
-git clone <a href="https://github.com/rafael2k/darkice">https://github.com/rafael2k/darkice.git</a>
+The two project archives include <code>configure</code>. For a
+<a href="https://github.com/rafael2k/darkice">Git checkout</a>
+or GitHub’s automatic source archives, use <code>./autogen.sh</code>
+in the project subdirectory. Follow the
+<a href="https://github.com/rafael2k/darkice#build-from-git-on-linux">Git build instructions</a>.</p>
 <p>
 DarkIce is
 &copy; Copyright <a href="http://tyrell.hu">Tyrell Hungary</a> and Rafael Diniz and &Aacute;kos Mar&oacute;y
@@ -113,15 +128,17 @@ DarkIce is
 <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public Licence version 3</a>.
 </p>
 <p>
-  This page last updated: 23/12/2026.
-  </p>
+Last updated 23 December 2026.
+</p>
+</div>
 </td>
 <td width="5" bgcolor="#1d103a"><img src="spacer.gif" width="5" alt=""></td>
 <td width="2" bgcolor="#604c8f"><img src="spacer.gif" width="2" alt=""></td>
 <td width="5" bgcolor="#392073"><img src="spacer.gif" width="5" alt=""></td>
 <td width="2" bgcolor="#1d103a"><img src="spacer.gif" width="2" alt=""></td>
+</tr>
 <tr valign="top"><td colspan="9"><img src="foot.gif" width="450" height="33" alt=""></td></tr>
-</tr></table>
+</table>
 </center>
 </body>
 </html>

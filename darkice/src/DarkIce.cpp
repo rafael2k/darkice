@@ -171,6 +171,13 @@ aacSbrMode( const ConfigSection * section )
 }
 #endif
 
+static void
+checkPcmFormat(unsigned int bits, const char *format)
+{
+    if (bits == 24 && !Util::strEq(format, "vorbis") && !Util::strEq(format, "flac"))
+        throw Exception(__FILE__, __LINE__, "24-bit input requires Vorbis or FLAC output: ", format);
+}
+
 static bool
 isXheAac( const char * format )
 {
@@ -264,6 +271,15 @@ DarkIce :: init ( const Config      & config )
                                                     sampleRate,
                                                     bitsPerSample,
                                                     channel );
+    const char *sampleFormat = cs->get("sampleFormat");
+#ifdef SUPPORT_ALSA_DSP
+    if (AlsaDspSource *alsa = dynamic_cast<AlsaDspSource *>(dsp.get())) {
+        alsa->configureInput(sampleFormat, reconnect);
+    } else
+#endif
+    if (bitsPerSample == 24 || sampleFormat) {
+        throw Exception(__FILE__, __LINE__, "24-bit capture requires ALSA");
+    }
     encConnector    = new MultiThreadedConnector( dsp.get(), reconnect );
 
     noAudioOuts = 0;
@@ -297,7 +313,12 @@ DarkIce :: configIceCast (  const Config      & config,
         if ( !(cs = config.get( stream)) ) {
             break;
         }
+        if (dsp->getBitsPerSample() == 24) {
+            throw Exception(__FILE__, __LINE__, "24-bit input requires Vorbis or FLAC output: ", stream);
+        }
 
+        if (cs->get("tls") || cs->get("tlsCaFile"))
+            throw Exception(__FILE__, __LINE__, "TLS is available for Icecast 2 only");
 #if !defined HAVE_LAME_LIB && !defined HAVE_TWOLAME_LIB
         throw Exception( __FILE__, __LINE__,
                          "DarkIce not compiled with lame or twolame support, "
@@ -473,7 +494,7 @@ DarkIce :: configIceCast (  const Config      & config,
 #endif // HAVE_LAME_LIB || HAVE_TWOLAME_LIB
     }
 
-    noAudioOuts += u;
+    noAudioOuts = u;
 }
 
 
@@ -500,6 +521,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
         if ( !(cs = config.get( stream)) ) {
             break;
         }
+
 
         const char                * str;
 
@@ -531,6 +553,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
         int                         bufferSize      = 0;
 
         str         = cs->getForSure( "format", " missing in section ", stream);
+        checkPcmFormat(dsp->getBitsPerSample(), str);
         if ( Util::strEq( str, "vorbis") ) {
             format = IceCast2::oggVorbis;
         } else if ( Util::strEq( str, "opus") ) {
@@ -595,6 +618,19 @@ DarkIce :: configIceCast2 (  const Config      & config,
         }
 
         server      = cs->getForSure( "server", " missing in section ", stream);
+        const char *tls = cs->get("tls");
+        const char *caFile = cs->get("tlsCaFile");
+        // DarkSnow uses the prefix so older DarkIce versions cannot silently
+        // ignore the TLS setting and send a password over a plaintext socket.
+        bool tlsPrefix = Util::strEq(server, "tls://", 6);
+        if (tlsPrefix) server += 6;
+        if (!*server || (tls && !Util::strEq(tls, "yes") && !Util::strEq(tls, "no")))
+            throw Exception(__FILE__, __LINE__, "specify a server and use tls = yes or no");
+        if (tlsPrefix && tls && Util::strEq(tls, "no"))
+            throw Exception(__FILE__, __LINE__, "tls:// conflicts with tls = no");
+        bool useTls = tlsPrefix || (tls && Util::strEq(tls, "yes"));
+        if (caFile && (!*caFile || !useTls))
+            throw Exception(__FILE__, __LINE__, "tlsCaFile requires TLS and a PEM file");
         str         = cs->getForSure( "port", " missing in section ", stream);
         port        = Util::strToL( str);
         password    = cs->getForSure("password"," missing in section ",stream);
@@ -641,6 +677,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
 
         // streaming related stuff
         audioOuts[u].socket = new TcpSocket( server, port);
+        if (useTls) audioOuts[u].socket->enableTls(caFile);
         audioOuts[u].server = new IceCast2( audioOuts[u].socket.get(),
                                             username,
                                             password,
@@ -815,7 +852,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
         encConnector->attach( audioOuts[u].encoder.get());
     }
 
-    noAudioOuts += u;
+    noAudioOuts = u;
 }
 
 
@@ -842,7 +879,12 @@ DarkIce :: configShoutCast (    const Config      & config,
         if ( !(cs = config.get( stream)) ) {
             break;
         }
+        if (dsp->getBitsPerSample() == 24) {
+            throw Exception(__FILE__, __LINE__, "24-bit input requires Vorbis or FLAC output: ", stream);
+        }
 
+        if (cs->get("tls") || cs->get("tlsCaFile"))
+            throw Exception(__FILE__, __LINE__, "TLS is available for Icecast 2 only");
 #ifndef HAVE_LAME_LIB
         throw Exception( __FILE__, __LINE__,
                          "DarkIce not compiled with lame support, "
@@ -874,7 +916,7 @@ DarkIce :: configShoutCast (    const Config      & config,
         FileSink                  * localDumpFile   = 0;
         bool                        fileAddDate     = false;
         const char                * fileDateFormat  = 0;
-        AudioEncoder              * encoder         = 0;
+        BufferedSink              * audioOut        = 0;
         int                         bufferSize      = 0;
 
         str         = cs->get( "sampleRate");
@@ -978,7 +1020,10 @@ DarkIce :: configShoutCast (    const Config      & config,
                                              localDumpFile);
 
 
-        encoder = new LameLibEncoder( audioOuts[u].server.get(),
+        // Buffer the encoded stream as for Icecast. The connector opens
+        // the encoder and performs the source login before capture starts.
+        audioOut = new BufferedSink(audioOuts[u].server.get(), bufferSize);
+        audioOuts[u].encoder = new LameLibEncoder( audioOut,
                                       dsp.get(),
                                       bitrateMode,
                                       bitrate,
@@ -987,13 +1032,12 @@ DarkIce :: configShoutCast (    const Config      & config,
                                       channel,
                                       lowpass,
                                       highpass );
-        audioOuts[u].encoder = new BufferedSink(encoder, bufferSize, dsp->getSampleSize());
 
         encConnector->attach( audioOuts[u].encoder.get());
 #endif // HAVE_LAME_LIB
     }
 
-    noAudioOuts += u;
+    noAudioOuts = u;
 }
 
 
@@ -1020,6 +1064,7 @@ DarkIce :: configFileCast (  const Config      & config )
             break;
         }
 
+
         const char                * str;
 
         const char                * format          = 0;
@@ -1034,7 +1079,9 @@ DarkIce :: configFileCast (  const Config      & config )
         const char                * fileDateFormat  = 0;
 
         format      = cs->getForSure( "format", " missing in section ", stream);
+        checkPcmFormat(dsp->getBitsPerSample(), format);
         if ( !Util::strEq( format, "vorbis")
+          && !Util::strEq( format, "flac")
           && !Util::strEq( format, "opus")
           && !Util::strEq( format, "mp3")
           && !Util::strEq( format, "mp2")
@@ -1159,6 +1206,15 @@ DarkIce :: configFileCast (  const Config      & config )
                                                     sampleRate,
                                                     dsp->getChannel() );
 #endif // HAVE_TWOLAME_LIB
+        } else if ( Util::strEq( format, "flac") ) {
+#ifdef HAVE_FLAC_LIB
+            str = cs->get("compression");
+            audioOuts[u].encoder = new FlacLibEncoder(
+                audioOuts[u].server.get(), dsp.get(), bitrateMode, bitrate, quality,
+                sampleRate, dsp->getChannel(), str ? Util::strToL(str) : 5);
+#else
+            throw Exception(__FILE__, __LINE__, "DarkIce not compiled with Ogg FLAC support");
+#endif
         } else if ( Util::strEq( format, "vorbis") ) {
 #ifndef HAVE_VORBIS_LIB
                 throw Exception( __FILE__, __LINE__,
@@ -1172,7 +1228,7 @@ DarkIce :: configFileCast (  const Config      & config )
                                                     bitrateMode,
                                                     bitrate,
                                                     quality,
-                                                    dsp->getSampleRate(),
+                                                    sampleRate,
                                                     dsp->getChannel() );
 #endif // HAVE_VORBIS_LIB
         } else if ( Util::strEq( format, "opus") ) {
@@ -1239,7 +1295,7 @@ DarkIce :: configFileCast (  const Config      & config )
         encConnector->attach( audioOuts[u].encoder.get());
     }
 
-    noAudioOuts += u;
+    noAudioOuts = u;
 }
 
 
@@ -1280,7 +1336,7 @@ DarkIce :: setRealTimeScheduling ( void )
         reportEvent( 1,
                      "Could not set POSIX real-time scheduling, "
                      "this may cause recording skips.\n"
-                     "Try to run darkice as the super-user.");
+                     "Check real-time scheduling permissions or set realtime = no.");
     } else {
         /* ask the new priortiy and report it */
         if ( sched_getparam( 0, &param) == -1 ) {
@@ -1344,9 +1400,14 @@ DarkIce :: encode ( void )
         throw Exception( __FILE__, __LINE__, "can't open connector");
     }
 
-    bytes = dsp->getSampleRate() * dsp->getSampleSize() * duration;
+    bytes = static_cast<unsigned long>(duration) * dsp->getSampleRate() * dsp->getSampleSize();
 
-    len = encConnector->transfer( bytes, 4096, 1, 0 );
+    try {
+        len = encConnector->transfer( bytes, 4096, 1, 0 );
+    } catch (...) {
+        encConnector->close();
+        throw;
+    }
 
     reportEvent( 1, len, "bytes transferred to the encoders");
 

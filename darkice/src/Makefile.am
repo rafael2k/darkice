@@ -3,6 +3,7 @@ bin_PROGRAMS = darkice
 darkice_CXXFLAGS = \
  -O2 -pedantic -Wall \
  $(DEBUG_CXXFLAGS) \
+ $(OPENSSL_CFLAGS) \
  $(PTHREAD_CFLAGS) \
  $(LAME_CFLAGS) \
  $(VORBIS_CFLAGS) \
@@ -18,6 +19,7 @@ darkice_CXXFLAGS = \
  $(SRC_CFLAGS)
 
 darkice_LDADD = \
+ $(OPENSSL_LIBS) \
  $(PTHREAD_LIBS) \
  $(LAME_LIBS) \
  $(VORBIS_LIBS) \
@@ -120,7 +122,7 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverterLargeFilter.h\
                         aflibConverterSmallFilter.h
 
-EXTRA_DIST = test-aac.py test-opus.py
+EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py test-stream.py
 check_PROGRAMS = test-buffered
 test_buffered_SOURCES = test-buffered.cpp BufferedSink.cpp Exception.cpp Reporter.cpp
 TESTS = test-buffered
@@ -130,5 +132,16 @@ if TEST_AAC
 TESTS += test-aac.py
 endif
 if TEST_OPUS
-TESTS += test-opus.py
+TESTS += test-opus.py test-stream.py
+endif
+
+if TEST_ALSA
+check_PROGRAMS += test-alsa
+test_alsa_SOURCES = test-alsa.cpp AlsaDspSource.cpp Util.cpp Exception.cpp Reporter.cpp
+test_alsa_CXXFLAGS = $(ALSA_CFLAGS)
+test_alsa_LDADD = $(ALSA_LIBS)
+TESTS += test-alsa
+endif
+if TEST_PCM24
+TESTS += test-pcm24.py
 endif

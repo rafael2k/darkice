@@ -1,32 +1,60 @@
-.\" Process this file with
-.\" groff -man -Tascii foo.1
-.\"
-.TH DARKSNOW 1 "December 2026" UNIX "User Manuals"
+.TH DARKSNOW 1 "December 2026" "DarkSnow" "User Commands"
 .SH NAME
-darksnow \- A simple frontend to DarkIce
-
-
+darksnow \- record or stream live audio with DarkIce
+.SH SYNOPSIS
+.B darksnow
 .SH DESCRIPTION
-\fBDarkSnow\fP is a graphical interface written in GTK 3 for the
-DarkIce live streamer. Run it as the same user as your audio session.
-Select the server and audio settings, then click Start Streaming.
-Show Details displays output from DarkIce.
+DarkSnow is a GTK 3 desktop interface for DarkIce. It runs the
+.B darkice
+executable found on PATH. Start it as the user who owns the audio
+session. Supported codecs and devices depend on the DarkIce build.
+.SH RECORDING
+Under Server Options, choose File and use Local Dump File to select
+a new recording path. An existing file may be overwritten.
+Under Audio Options, try default for ALSA, 48000 Hz, 16 bits, stereo,
+ogg/opus, Constant and 96 kb/s. Click Start Streaming to record and
+Stop Streaming to finish.
+.SH STREAMING
+Choose Icecast 2 and enter the server name, source port, source password
+and mount point. For Icecast 2 (TLS), use the hostname on the certificate
+and the TLS source port. DarkSnow adds the tls:// prefix. This requires
+DarkIce with OpenSSL and a certificate trusted by the system.
+Icecast 1 and Shoutcast use MP3.
 .PP
-Stop Streaming stops the process started by this window. When quitting,
-choose Keep streaming to leave that process running.
+Local Dump File optionally saves a copy of the encoded stream.
+Remote Dump File applies to Icecast 1. Set the station name and other
+metadata under Streaming Description.
+.PP
+Use Show Details to see DarkIce messages. The status tracks the local
+process. Confirm playback using the listener URL. By default DarkIce
+retries a lost ALSA input by name and reconnects a dropped stream.
+Stop Streaming stops only the process started by this window.
+When quitting, choose Keep streaming to leave that process running.
+.SH AUDIO OPTIONS
+For JACK, match the server rate and select jack_auto for automatic
+connections or jack for manual routing. Use pulseaudio for the default
+PulseAudio source.
+.PP
+For 24-bit ALSA input, choose 24 to detect the layout or select
+24 (S24_LE) or 24 (S24_3LE). Use ogg/vorbis or ogg/flac with File or
+Icecast 2. Prefer a stable device name such as hw:CARD=Audio,DEV=1.
+.PP
+For xHE-AAC, select xaac, 16 bits and Constant bitrate. Try 32 kb/s
+stereo and a radio.loas mount point. Playback requires USAC in LOAS/LATM.
 .SH FILES
 .TP
 .I ~/.darksnow/darksnow.cfg
-Last DarkSnow profile, restored at startup.
+Last DarkSnow profile, restored at startup. Open Configuration and
+Save Configuration use this profile format.
 .TP
 .I ~/.darksnow/darkice.cfg
-Generated DarkIce configuration. Both files may contain a plain text password.
-
-.SH SEE ALSO
-.BR darkice (1)
-.br
-
-
+Generated DarkIce configuration. For advanced options, edit a private
+copy and pass it to
+.BR "darkice \-c" .
+Both files may contain a plain text password.
+.SH "SEE ALSO"
+.BR darkice (1),
+.BR darkice.cfg (5)
 .SH AUTHOR
 .nf
 darksnow was written by Rafael Diniz <rafael@riseup.net>.
@@ -36,11 +64,8 @@ This manual page was written by Rodrigo Belem.
 
 
 .SH BUGS
-.nf
-Send feedback or report bugs to: rafael@riseup.net
-.fi
-
-
+Report problems at https://github.com/rafael2k/darkice/issues.
+Remove passwords from logs and profiles before sharing them.
 .SH COPYING
 
 Permission is granted to copy, distribute and/or modify this manual

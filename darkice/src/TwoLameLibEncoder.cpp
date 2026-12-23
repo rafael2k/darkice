@@ -38,6 +38,7 @@
 
 
 
+#include <memory>
 #include "Exception.h"
 #include "Util.h"
 #include "TwoLameLibEncoder.h"
@@ -219,14 +220,14 @@ TwoLameLibEncoder :: write (   const void    * buf,
     // NOTE: mp2Size is calculated based on the number of input channels
     //       which may be bigger than need, as output channels can be less
     unsigned int    mp2Size = (unsigned int) (1.25 * nSamples + 7200);
-    unsigned char * mp2Buf  = new unsigned char[mp2Size];
+    std::unique_ptr<unsigned char[]> mp2Buf(new unsigned char[mp2Size]);
     int             ret;
 
     ret = twolame_encode_buffer( twolame_opts,
                               leftBuffer,
                               inChannels == 2 ? rightBuffer : leftBuffer,
                               nSamples,
-                              mp2Buf,
+                              mp2Buf.get(),
                               mp2Size );
 
     delete[] leftBuffer;
@@ -234,12 +235,10 @@ TwoLameLibEncoder :: write (   const void    * buf,
 
     if ( ret < 0 ) {
         reportEvent( 3, "TwoLAME encoding error", ret);
-        delete[] mp2Buf;
         return 0;
     }
 
-    unsigned int    written = getSink()->write( mp2Buf, ret);
-    delete[] mp2Buf;
+    unsigned int    written = getSink()->write( mp2Buf.get(), ret);
     // just let go data that could not be written
     if ( written < (unsigned int) ret ) {
         reportEvent( 2,
@@ -264,13 +263,13 @@ TwoLameLibEncoder :: flush ( void )
 
     // data chunk size estimate according to TwoLAME documentation
     unsigned int    mp2Size = 7200;
-    unsigned char * mp2Buf  = new unsigned char[mp2Size];
+    std::unique_ptr<unsigned char[]> mp2Buf(new unsigned char[mp2Size]);
     int             ret;
 
-    ret = twolame_encode_flush( twolame_opts, mp2Buf, mp2Size );
+    ret = twolame_encode_flush( twolame_opts, mp2Buf.get(), mp2Size );
 
-    unsigned int    written = getSink()->write( mp2Buf, ret);
-    delete[] mp2Buf;
+    if (ret < 0) throw Exception(__FILE__, __LINE__, "encoder flush failed", ret);
+    unsigned int    written = getSink()->write( mp2Buf.get(), ret);
 
     // just let go data that could not be written
     if ( written < (unsigned int) ret ) {
@@ -292,6 +291,9 @@ TwoLameLibEncoder :: close ( void )
     if ( isOpen() ) {
         flush();
         twolame_close( &twolame_opts );
+        // Some TwoLAME builds leave the freed handle non-null. Neither
+        // open() nor the destructor may flush or close it a second time.
+        twolame_opts = nullptr;
         getSink()->close();
     }
 }

@@ -136,7 +136,7 @@ class FlacLibEncoder : public AudioEncoder, public virtual Reporter
          *                       If 0, inSampleRate is used.
          *  @param outChannel number of channels of the output.
          *                    If 0, inChannel is used.
-         *  @param compression compression level
+         *  @param compression FLAC compression level from 0 to 8.
          *  @exception Exception
          */
         inline
@@ -170,17 +170,15 @@ class FlacLibEncoder : public AudioEncoder, public virtual Reporter
          *  Constructor.
          *
          *  @param sink the sink to send encoded output to
-         *  @param as get input sample rate, bits per sample and channels *            from this AudioSource.
+         *  @param as audio source providing the input rate, depth and channels.
          *  @param outBitrateMode the bit rate mode of the output.
          *  @param outBitrate bit rate of the output (kbits/sec).
          *  @param outQuality the quality of the stream.
          *  @param outSampleRate sample rate of the output.
          *                       If 0, input sample rate is used.
-         *  @param outMaxBitrate maximum output bitrate.
-         *                       0 if not used.
          *  @param outChannel number of channels of the output.
          *                    If 0, input channel is used.
-         *  @param compression compression level
+         *  @param compression FLAC compression level from 0 to 8.
          *  @exception Exception
          */
         inline

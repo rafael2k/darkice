@@ -140,7 +140,8 @@ gboolean darkice_config_store(GError **error) {
   const char *pub = field_text(combo_public);
   const char *section;
 
-  if (!strcmp(dest, "Icecast 2")) section = "icecast2";
+  gboolean tls = !strcmp(dest, "Icecast 2 (TLS)");
+  if (tls || !strcmp(dest, "Icecast 2")) section = "icecast2";
   else if (!strcmp(dest, "Icecast 1")) section = "icecast";
   else if (!strcmp(dest, "Shoutcast")) section = "shoutcast";
   else if (!strcmp(dest, "File")) section = "file";
@@ -149,8 +150,18 @@ gboolean darkice_config_store(GError **error) {
   if (!mode) return invalid(error, gettext("Choose a bitrate mode."));
   if (!strcmp(format, "ogg/vorbis")) format = "vorbis";
   if (!strcmp(format, "ogg/opus")) format = "opus";
+  if (!strcmp(format, "ogg/flac")) format = "flac";
   if (!strcmp(format, "xheaac")) format = "xaac";
-  gboolean use_format = !strcmp(dest, "Icecast 2") || !strcmp(dest, "File");
+  gboolean use_format = !strcmp(section, "icecast2") || !strcmp(section, "file");
+  const char *bits = field_text(combo_bitspersample);
+  const char *layout = NULL;
+  if (!strcmp(bits, "24 (S24_LE)")) layout = "S24_LE";
+  if (!strcmp(bits, "24 (S24_3LE)")) layout = "S24_3LE";
+  if (layout) bits = "24";
+  if (!strcmp(bits, "24") && (!use_format || (strcmp(format, "vorbis") && strcmp(format, "flac")) ||
+      !strcmp(device, "pulseaudio") || g_str_has_prefix(device, "jack") ||
+      g_str_has_prefix(device, "/dev/")))
+    return invalid(error, gettext("For 24-bit input, choose ALSA and Ogg Vorbis or Ogg FLAC."));
   if (use_format && !strcmp(format, "xaac") && strcmp(mode, "cbr"))
     return invalid(error, gettext("xHE-AAC requires Constant bitrate."));
   if (strcmp(channel, "1 - Mono") && strcmp(channel, "2 - Stereo") &&
@@ -162,12 +173,15 @@ gboolean darkice_config_store(GError **error) {
                          field_text(combo_buffersize), device);
   if (!strcmp(device, "pulseaudio"))
     g_string_append(cfg, "paSourceName = default\n");
+  if (layout) g_string_append_printf(cfg, "sampleFormat = %s\n", layout);
   g_string_append_printf(cfg, "sampleRate = %s\nbitsPerSample = %s\nchannel = %c\n"
                          "\n[%s-0]\nbitrateMode = %s\n",
-                         field_text(combo_samplerate), field_text(combo_bitspersample),
+                         field_text(combo_samplerate), bits,
                          channel[0], section, mode);
   if (use_format)
     g_string_append_printf(cfg, "format = %s\n", format);
+  else if (!strcmp(section, "icecast"))
+    g_string_append(cfg, "format = mp3\n");
   g_string_append_printf(cfg, "bitrate = %s\nquality = %s\n",
                          field_text(combo_bitrate), field_text(combo_quality));
 
@@ -180,9 +194,11 @@ gboolean darkice_config_store(GError **error) {
         (!*mount && strcmp(dest, "Shoutcast")))
       return invalid(error, gettext("Enter the server, port and mount point."));
     gboolean is_public = !strcmp(pub, "yes") || !strcmp(pub, gettext("yes")) || !strcmp(pub, "sim");
-    g_string_append_printf(cfg, "server = %s\nport = %s\npassword = %s\nmountPoint = %s\n"
+    const char *server = field_text(entry_server);
+    const char *prefix = tls && !g_str_has_prefix(server, "tls://") ? "tls://" : "";
+    g_string_append_printf(cfg, "server = %s%s\nport = %s\npassword = %s\nmountPoint = %s\n"
                            "name = %s\ndescription = %s\nurl = %s\ngenre = %s\npublic = %s\n",
-                           field_text(entry_server), field_text(entry_port),
+                           prefix, server, field_text(entry_port),
                            field_text(entry_pass), mount, field_text(entry_radioname),
                            field_text(entry_description), field_text(entry_url),
                            field_text(entry_genre), is_public ? "yes" : "no");
