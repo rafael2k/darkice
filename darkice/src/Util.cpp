@@ -386,8 +386,10 @@ Util :: conv (  unsigned int        bitsPerSample,
                          bitsPerSample);
     }
 }
+/// @cond
 template void Util::conv<int16_t>(unsigned int, unsigned char *, size_t, int16_t *, bool);
 template void Util::conv<int32_t>(unsigned int, unsigned char *, size_t, int32_t *, bool);
+/// @endcond
 
 
 /*------------------------------------------------------------------------------

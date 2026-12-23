@@ -9,6 +9,11 @@
 #include "AudioEncoder.h"
 #include "Reporter.h"
 
+/**
+ * Encode 16-bit mono or stereo PCM as xHE-AAC in LOAS/LATM.
+ * The encoder uses the input rate and channel count. Buffer sizes requested
+ * by FDK count interleaved samples across all channels.
+ */
 class XheAacEncoder : public AudioEncoder, public virtual Reporter
 {
     private:

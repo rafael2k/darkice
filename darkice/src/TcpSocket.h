@@ -200,7 +200,10 @@ class TcpSocket : public Source, public Sink, public virtual Reporter
             return port;
         }
 
-        // Require a verified TLS session before any application data.
+        /**
+         * Require a verified TLS session before sending application data.
+         * @param ca PEM trust bundle path, or null for the system trust store.
+         */
         void enableTls(const char *ca);
 
         /**

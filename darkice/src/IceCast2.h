@@ -147,8 +147,6 @@ class IceCast2 : public CastSink
          *  @param isPublic is the stream public?
          *  @param streamDump an optional sink to dump the binary stream
          *                    data to.
-         *  @param bufferDuration duration of the BufferedSink buffer
-         *                        in seconds.
          *  @exception Exception
          */
         inline

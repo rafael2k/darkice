@@ -125,7 +125,7 @@ class PulseAudioDspSource : public AudioSource, public virtual Reporter
         /**
          *  Constructor.
          *
-         *  @param name the PCM (e.g. "hwplug:0,0").
+         *  @param paSourceName PulseAudio source name or default.
          *  @param sampleRate samples per second (e.g. 44100 for 44.1kHz).
          *  @param bitsPerSample bits per sample (e.g. 16 bits).
          *  @param channel number of channels of the audio source

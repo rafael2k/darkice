@@ -139,6 +139,11 @@ class AlsaDspSource : public AudioSource, public virtual Reporter
 
 
     public:
+        /**
+         * Set capture options before opening the device.
+         * @param format S24_LE or S24_3LE for 24-bit capture, or null to detect.
+         * @param retry reopen the same ALSA name if capture is interrupted.
+         */
         void configureInput(const char *format, bool retry);
 
         /**

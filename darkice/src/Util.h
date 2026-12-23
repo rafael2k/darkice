@@ -54,11 +54,11 @@
  *
  *  Typical usage:
  *
- *  <pre>
+ *  @code
  *  #include "Util.h"
  *  
  *  char  * str = Util::strDup( otherStr);
- *  </pre>
+ *  @endcode
  *
  *  @author  $Author$
  *  @version $Revision$
@@ -121,7 +121,7 @@ class Util
 
 
     public:
-        // Sign-extend a packed signed 24-bit little-endian sample.
+        /// Sign-extend one packed signed 24-bit little-endian sample.
         static inline int readS24LE(const unsigned char *p)
         {
             const int value = p[0] | (p[1] << 8) | (p[2] << 16);
@@ -213,6 +213,7 @@ class Util
          *  Add current date to a file name, before the file extension (if any)
          *
          *  @param str the string to convert (file name).
+         *  @param format strftime pattern for the local date and time.
          *  @return the new string with the date appended before 
          *          extension of the file name. the string has to be
          *          deleted with delete[] after it is not needed
