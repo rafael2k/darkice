@@ -8,6 +8,7 @@ import socket
 import struct
 import subprocess
 import tempfile
+import threading
 
 
 def listen():
@@ -18,7 +19,7 @@ def listen():
     return server
 
 
-def start(server, retry, extra='', host='127.0.0.1', destination='icecast2', codec='opus'):
+def start(server, retry, extra='', host='127.0.0.1', destination='icecast2', codec='opus', stdin=None):
     cfg = root / 'darkice.cfg'
     mount = '' if destination == 'shoutcast' else f'mountPoint = test.{codec}  # password follows'
     cfg.write_text(f'''# Keep the password private
@@ -44,7 +45,7 @@ password = test#123-long-secret
 localDumpFile = {root}/dump.ogg
 {extra}''')
     return subprocess.Popen(['./darkice', '-c', cfg], stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True,
+                            stderr=subprocess.STDOUT, text=True, stdin=stdin,
                             env=dict(os.environ, ALSA_CONFIG_PATH=str(alsa)))
 
 
@@ -84,14 +85,37 @@ def accept(server):
     return conn
 
 
+def start_interrupted(server, retry, extra='', codec='opus'):
+    # ALSA's null source can finish the entire run before the test server
+    # gets scheduled. Feed only the first second until the TCP reset.
+    read_fd, write_fd = os.pipe()
+    with os.fdopen(read_fd, 'rb') as source:
+        proc = start(server, retry, extra, codec=codec, stdin=source)
+    resume = threading.Event()
+
+    def feed():
+        second = bytes(48000 * 2 * 2)
+        with os.fdopen(write_fd, 'wb', buffering=0) as writer:
+            try:
+                writer.write(second)
+                if resume.wait(12):
+                    writer.write(second * 7)
+            except BrokenPipeError:
+                pass  # Expected with reconnect = no.
+
+    threading.Thread(target=feed, daemon=True).start()
+    return proc, resume
+
+
 def reconnect(retry, codec='opus'):
     with listen() as server:
-        proc = start(server, retry, codec=codec)
+        proc, resume = start_interrupted(server, retry, codec=codec)
         try:
             with accept(server) as conn:
                 login(conn, codec=codec)
                 first = audio(conn, end=False, codec=codec)
                 conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+            resume.set()
             if retry == 'yes':
                 with accept(server) as conn:
                     login(conn, 403, codec)
@@ -210,6 +234,8 @@ with tempfile.TemporaryDirectory() as tmp:
         legacy_stream('shoutcast')
         legacy_stream('icecast')
     test_tls()
+    alsa.write_text('pcm.synth { type file slave.pcm { type null } '
+                    'file "/dev/null" infile "/dev/stdin" format "raw" }\n')
     reconnect('yes')
     reconnect('no')
     if '#define HAVE_TWOLAME_LIB 1' in Path('config.h').read_text():
@@ -218,7 +244,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # A slow reconnect must not block a healthy local recording.
     with listen() as server:
         recording = root / 'local.opus'
-        proc = start(server, 'yes', f"""
+        proc, resume = start_interrupted(server, 'yes', f"""
 [file-0]
 format = opus
 bitrateMode = cbr
@@ -229,6 +255,7 @@ fileName = {recording}""")
                 login(conn)
                 audio(conn, end=False)
                 conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+            resume.set()
             log = proc.communicate(timeout=10)[0]
             assert proc.returncode == 0 and 'Output failed' in log, log
             assert recording.stat().st_size >= 8 * 16000
