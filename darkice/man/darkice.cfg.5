@@ -61,6 +61,10 @@ streaming, "yes" or "no". Defaults to "yes". If a working ALSA capture
 device disconnects, retry the same device name once per second without
 closing the encoders. Use a stable name such as hw:CARD=Audio,DEV=1.
 The initial open must succeed. No silence is inserted during a gap.
+After a connection failure or full network buffer, DarkIce retries the
+failed output with a new login and codec headers. Other active outputs
+continue. With reconnect = no, a lost connection stops DarkIce with a
+nonzero exit status.
 .TP
 .I realtime
 Use POSIX realtime scheduling, "yes" or "no".

@@ -162,7 +162,7 @@ class TcpSocket : public Source, public Sink, public virtual Reporter
          *  @return a reference to this TcpSocket.
          *  @exception Exception
          */
-        inline virtual TcpSocket &
+        virtual TcpSocket &
         operator= ( const TcpSocket &    ss )        ;
 
         /**
@@ -204,7 +204,7 @@ class TcpSocket : public Source, public Sink, public virtual Reporter
         inline virtual bool
         isOpen ( void ) const                       throw ()
         {
-            return sockfd != 0;
+            return sockfd >= 0;
         }
 
         /**

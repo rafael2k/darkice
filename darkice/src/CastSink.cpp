@@ -86,6 +86,7 @@ CastSink :: strip ( void )
         close();
     }
 
+    delete[] username;
     if ( password ) {
         delete[] password;
     }
@@ -115,9 +116,14 @@ CastSink :: open ( void )
         return false;
     }
 
-    if ( !sendLogin() ) {
+    try {
+        if (!sendLogin()) {
+            close();
+            return false;
+        }
+    } catch (...) {
         close();
-        return false;
+        throw;
     }
 
     if ( streamDump != 0 ) {

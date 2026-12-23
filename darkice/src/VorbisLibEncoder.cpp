@@ -263,6 +263,9 @@ VorbisLibEncoder :: open ( void )
     // initialize the resampling coverter if needed
     if ( converter ) {
 #ifdef HAVE_SRC_LIB
+        delete[] converterData.data_in;
+        delete[] converterData.data_out;
+        src_reset(converter);
         converterData.input_frames   = 4096/((getInBitsPerSample() / 8) * getInChannel());
         converterData.data_in        = new float[converterData.input_frames*getInChannel()];
         converterData.output_frames  = (int) (converterData.input_frames * resampleRatio + 1);

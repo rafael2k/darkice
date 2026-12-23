@@ -120,7 +120,7 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverterLargeFilter.h\
                         aflibConverterSmallFilter.h
 
-EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py
+EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py test-stream.py
 check_PROGRAMS = test-buffered
 test_buffered_SOURCES = test-buffered.cpp BufferedSink.cpp Exception.cpp Reporter.cpp
 TESTS = test-buffered
@@ -130,7 +130,7 @@ if TEST_AAC
 TESTS += test-aac.py
 endif
 if TEST_OPUS
-TESTS += test-opus.py
+TESTS += test-opus.py test-stream.py
 endif
 
 if TEST_ALSA

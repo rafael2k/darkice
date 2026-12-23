@@ -88,6 +88,11 @@
 #endif
 
 
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <cstdio>
+#include <memory>
 #include "Util.h"
 #include "Exception.h"
 #include "TcpSocket.h"
@@ -118,7 +123,7 @@ TcpSocket :: init (   const char    * host,
 {
     this->host   = Util::strDup( host);
     this->port   = port;
-    this->sockfd = 0;
+    this->sockfd = -1;
 }
 
 
@@ -142,128 +147,93 @@ TcpSocket :: strip ( void)
 TcpSocket :: TcpSocket (  const TcpSocket &    ss )    
                 : Source( ss), Sink( ss )
 {
-    int     fd;
-    
-    init( ss.host, ss.port);
-
-    if ( (fd = ss.sockfd ? dup( ss.sockfd) : 0) == -1 ) {
+    init(ss.host, ss.port);
+    if (ss.isOpen() && (sockfd = dup(ss.sockfd)) < 0) {
         strip();
-        throw Exception( __FILE__, __LINE__, "dup failure");
+        throw Exception(__FILE__, __LINE__, "dup failure");
     }
-
-    sockfd = fd;
 }
 
-
-/*------------------------------------------------------------------------------
- *  Assignment operator
- *----------------------------------------------------------------------------*/
 TcpSocket &
-TcpSocket :: operator= (  const TcpSocket &    ss )   
+TcpSocket :: operator=(const TcpSocket &ss)
 {
-    if ( this != &ss ) {
-        int     fd;
-
-        /* first strip */
-        strip();
-
-
-        /* then build up */
-        Sink::operator=( ss );
-        Source::operator=( ss );
-
-        init( ss.host, ss.port);
-        
-        if ( (fd = ss.sockfd ? dup( ss.sockfd) : 0) == -1 ) {
-            strip();
-            throw Exception( __FILE__, __LINE__, "dup failure");
-        }
-
-        sockfd = fd;
+    if (this != &ss) {
+        TcpSocket copy(ss);
+        std::swap(host, copy.host);
+        std::swap(port, copy.port);
+        std::swap(sockfd, copy.sockfd);
     }
-
     return *this;
 }
 
+static int connectAddress(const sockaddr *addr, socklen_t len)
+{
+    int fd = socket(addr->sa_family, SOCK_STREAM, IPPROTO_TCP);
+    if (fd < 0) return -1;
 
-/*------------------------------------------------------------------------------
- *  Open the file
- *----------------------------------------------------------------------------*/
+    // Limit both connection setup and blocking login/stream I/O.
+    int flags = fcntl(fd, F_GETFL);
+    timeval timeout = {5, 0};
+    bool ok = flags >= 0 && fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0;
+    if (ok && connect(fd, addr, len) < 0) {
+        ok = false;
+        if (errno == EINPROGRESS) {
+            pollfd ready = {fd, POLLOUT, 0};
+            int result = poll(&ready, 1, 5000);
+            if (result > 0) {
+                int error;
+                socklen_t size = sizeof(error);
+                if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &size) == 0) {
+                    errno = error;
+                    ok = !error;
+                }
+            } else if (result == 0) errno = ETIMEDOUT;
+        }
+    }
+    if (!ok || fcntl(fd, F_SETFL, flags) < 0 ||
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) < 0 ||
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
+        int error = errno;
+        ::close(fd);
+        errno = error;
+        return -1;
+    }
+    int on = 1;
+    setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+    return fd;
+}
+
 bool
 TcpSocket :: open ( void )                       
 {
-    int                     optval;
-    socklen_t               optlen;
+    if (isOpen()) return false;
 #ifdef HAVE_GETADDRINFO
-    struct addrinfo         hints;
-    struct addrinfo       * ptr;
-    struct sockaddr_storage addr;
-    char                    portstr[6];
-#else
-    struct sockaddr_in      addr;
-    struct hostent        * pHostEntry;
-#endif
- 
-    if ( isOpen() ) {
-        return false;
-    }
-
-#ifdef HAVE_GETADDRINFO
-    memset(&hints, 0, sizeof(hints));
+    addrinfo hints = {};
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_family = AF_UNSPEC;
-    snprintf(portstr, sizeof(portstr), "%d", port);
-
-    if (getaddrinfo(host , portstr, &hints, &ptr)) {
-        sockfd = 0;
-        throw Exception( __FILE__, __LINE__, "getaddrinfo error", errno);
+    char service[6];
+    snprintf(service, sizeof(service), "%u", unsigned(port));
+    addrinfo *addresses;
+    int status = getaddrinfo(host, service, &hints, &addresses);
+    if (status)
+        throw Exception(__FILE__, __LINE__, "getaddrinfo: ", gai_strerror(status));
+    for (addrinfo *addr = addresses; addr; addr = addr->ai_next) {
+        sockfd = connectAddress(addr->ai_addr, addr->ai_addrlen);
+        if (isOpen()) break;
     }
-    memcpy ( &addr, ptr->ai_addr, ptr->ai_addrlen);
-    freeaddrinfo(ptr);
+    int error = errno;
+    freeaddrinfo(addresses);
 #else
-    if ( !(pHostEntry = gethostbyname( host)) ) {
-        sockfd = 0;
-        throw Exception( __FILE__, __LINE__, "gethostbyname error", errno);
-    }
-
-    memset( &addr, 0, sizeof(addr));
-    addr.sin_family      = AF_INET;
-    addr.sin_port        = htons(port);
-    addr.sin_addr.s_addr = *((long*) pHostEntry->h_addr_list[0]);
+    hostent *entry = gethostbyname(host);
+    if (!entry) throw Exception(__FILE__, __LINE__, "gethostbyname error");
+    sockaddr_in addr = {};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    memcpy(&addr.sin_addr, entry->h_addr_list[0], sizeof(addr.sin_addr));
+    sockfd = connectAddress(reinterpret_cast<sockaddr *>(&addr), sizeof(addr));
+    int error = errno;
 #endif
-
-    if ( (sockfd = socket( addr.ss_family, SOCK_STREAM,  IPPROTO_TCP)) == -1 ) {
-        sockfd = 0;
-        throw Exception( __FILE__, __LINE__, "socket error", errno);
-    }
-
-    // set TCP keep-alive
-    optval = 1;
-    optlen = sizeof(optval);
-    if (setsockopt(sockfd, SOL_SOCKET, SO_KEEPALIVE, &optval, optlen) == -1) {
-        reportEvent(5, "can't set TCP socket keep-alive mode", errno);
-    }
-
-    // connect
-    socklen_t addrlen;
-    switch (addr.ss_family) {
-        case AF_INET:
-            addrlen = sizeof(struct sockaddr_in);
-            break;
-        case AF_INET6:
-            addrlen = sizeof(struct sockaddr_in6);
-            break;
-        default:
-            throw Exception( __FILE__, __LINE__, "invalid address family", errno);
-    }
-
-
-    if ( connect( sockfd, (struct sockaddr*)&addr, addrlen) == -1 ) {
-        ::close( sockfd);
-        sockfd = 0;
-        throw Exception( __FILE__, __LINE__, "connect error", errno);
-    }
-
+    if (!isOpen()) throw Exception(__FILE__, __LINE__, "connect error", error);
     return true;
 }
 
@@ -297,9 +267,9 @@ TcpSocket :: canRead (      unsigned int    sec,
     ret = pselect( sockfd + 1, &fdset, NULL, NULL, &timespec, &sigset);
 
     if ( ret == -1 ) {
-        ::close( sockfd);
-        sockfd = 0;
-        throw Exception( __FILE__, __LINE__, "select error");
+        if (errno == EINTR) return false;
+        close();
+        throw Exception(__FILE__, __LINE__, "select error");
     }
 
     return ret > 0;
@@ -319,24 +289,14 @@ TcpSocket :: read (     void          * buf,
         return 0;
     }
 
-    ret = recv( sockfd, buf, len, 0);
-
-    if ( ret == -1 ) {
-        switch (errno) {
-            case ECONNRESET:
-                // re-open the socket if it has been reset by the peer
-                close();
-                Util::sleep(1L, 0L);
-                open();
-                break;
-
-            default:
-                ::close( sockfd);
-                sockfd = 0;
-                throw Exception( __FILE__, __LINE__, "recv error", errno);
-        }
+    do {
+        ret = recv(sockfd, buf, len, 0);
+    } while (ret < 0 && errno == EINTR);
+    if (ret < 0) {
+        int error = errno;
+        close();
+        throw Exception(__FILE__, __LINE__, "receive error", error);
     }
-
     return ret;
 }
 
@@ -370,9 +330,9 @@ TcpSocket :: canWrite (    unsigned int    sec,
     ret = pselect( sockfd + 1, NULL, &fdset, NULL, &timespec, &sigset);
     
     if ( ret == -1 ) {
-        ::close( sockfd);
-        sockfd = 0;
-        reportEvent(4,"TcpSocket :: canWrite, connection lost", errno);
+        if (errno == EINTR) return false;
+        close();
+        throw Exception(__FILE__, __LINE__, "select error");
     }
   
     return ret > 0;
@@ -392,23 +352,18 @@ TcpSocket :: write (    const void    * buf,
         return 0;
     }
 
+    do {
 #ifdef HAVE_MSG_NOSIGNAL
-    ret = send( sockfd, buf, len, MSG_NOSIGNAL);
+        ret = send(sockfd, buf, len, MSG_NOSIGNAL);
 #else
-    ret = send( sockfd, buf, len, 0);
+        ret = send(sockfd, buf, len, 0);
 #endif
-
-    if ( ret == -1 ) {
-        if ( errno == EAGAIN ) {
-            ret = 0;
-        } else {
-            ::close( sockfd);
-            sockfd = 0;
-            reportEvent(4,"TcpSocket :: write, send error", errno);
-            throw Exception( __FILE__, __LINE__, "send error", errno);
-        }
+    } while (ret < 0 && errno == EINTR);
+    if (ret < 0) {
+        int error = errno;
+        close();
+        throw Exception(__FILE__, __LINE__, "send error", error);
     }
-
     return ret;
 }
 
@@ -425,7 +380,7 @@ TcpSocket :: close ( void )
 
     flush();
     ::close( sockfd);
-    sockfd = 0;
+    sockfd = -1;
 }
 
 

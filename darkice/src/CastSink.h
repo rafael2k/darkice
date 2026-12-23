@@ -341,11 +341,10 @@ class CastSink : public Sink, public virtual Reporter
         write (        const void    * buf,
                        unsigned int    len )
         {
-            if ( streamDump != 0 ) {
-                streamDump->write( buf, len);
-            }
-
-            return getSink()->write( buf, len);
+            unsigned int written = getSink()->write(buf, len);
+            if (streamDump != 0 && written)
+                streamDump->write(buf, written);
+            return written;
         }
 
         /**

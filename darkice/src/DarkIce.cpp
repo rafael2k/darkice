@@ -1382,7 +1382,12 @@ DarkIce :: encode ( void )
 
     bytes = dsp->getSampleRate() * dsp->getSampleSize() * duration;
 
-    len = encConnector->transfer( bytes, 4096, 1, 0 );
+    try {
+        len = encConnector->transfer( bytes, 4096, 1, 0 );
+    } catch (...) {
+        encConnector->close();
+        throw;
+    }
 
     reportEvent( 1, len, "bytes transferred to the encoders");
 

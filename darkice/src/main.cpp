@@ -156,6 +156,8 @@ main (
 
         darkice = new DarkIce( config);
 
+        // Broken pipes must reach the output worker as write errors.
+        signal(SIGPIPE, SIG_IGN);
         signal(SIGUSR1, sigusr1Handler);
 
         res = darkice->run();
