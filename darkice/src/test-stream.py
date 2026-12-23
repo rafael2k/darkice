@@ -18,8 +18,9 @@ def listen():
     return server
 
 
-def start(server, retry, extra='', host='127.0.0.1'):
+def start(server, retry, extra='', host='127.0.0.1', destination='icecast2', codec='opus'):
     cfg = root / 'darkice.cfg'
+    mount = '' if destination == 'shoutcast' else f'mountPoint = test.{codec}  # password follows'
     cfg.write_text(f'''# Keep the password private
 [general]
 duration = 8
@@ -31,14 +32,15 @@ device = synth
 sampleRate = 48000
 bitsPerSample = 16
 channel = 2
-[icecast2-0]
-format = opus
+[{destination}-0]
+format = {codec}
+quality = 0.8
 bitrateMode = cbr
 bitrate = 128
 server = {host}
 port = {server.getsockname()[1]}
-mountPoint = test.opus  # password follows
-password = test#123
+{mount}
+password = test#123-long-secret
 localDumpFile = {root}/dump.ogg
 {extra}''')
     return subprocess.Popen(['./darkice', '-c', cfg], stdout=subprocess.PIPE,
@@ -46,27 +48,30 @@ localDumpFile = {root}/dump.ogg
                             env=dict(os.environ, ALSA_CONFIG_PATH=str(alsa)))
 
 
-def login(conn, status=200):
+def login(conn, status=200, codec='opus'):
     data = b''
     while not data.endswith(b'\r\n\r\n'):
         block = conn.recv(4096)
         assert block and len(data) < 16384, data
         data += block
-    assert data.startswith(b'SOURCE /test.opus HTTP/1.0')
-    assert b'Authorization: Basic ' + base64.b64encode(b'source:test#123') in data
+    assert data.startswith(f'SOURCE /test.{codec} HTTP/1.0'.encode())
+    assert b'Authorization: Basic ' + base64.b64encode(b'source:test#123-long-secret') in data
     conn.sendall(b'HTTP/1.')
     conn.sendall(f'0 {status} Test\r\n\r\n'.encode())
 
 
-def audio(conn, end=True):
+def audio(conn, end=True, codec='opus'):
     data = bytearray()
     while end or len(data) < 4096:
         block = conn.recv(8192)
         if not block:
             break
         data.extend(block)
-    assert data.startswith(b'OggS') and b'OpusHead' in data[:100], data[:100]
-    assert len(data) > 4096
+    if codec == 'opus':
+        assert data.startswith(b'OggS') and b'OpusHead' in data[:100], data[:100]
+    else:
+        assert data[0] == 0xff and data[1] & 0xfe == 0xfc, data[:10]
+    assert len(data) >= 4096
     if end and shutil.which('ffmpeg'):
         subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', '-', '-f', 'null', '-'],
                        input=data, timeout=10, check=True)
@@ -79,29 +84,62 @@ def accept(server):
     return conn
 
 
-def reconnect(retry):
+def reconnect(retry, codec='opus'):
     with listen() as server:
-        proc = start(server, retry)
+        proc = start(server, retry, codec=codec)
         try:
             with accept(server) as conn:
-                login(conn)
-                first = audio(conn, end=False)
+                login(conn, codec=codec)
+                first = audio(conn, end=False, codec=codec)
                 conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
             if retry == 'yes':
                 with accept(server) as conn:
-                    login(conn, 403)
+                    login(conn, 403, codec)
                 with accept(server) as conn:
-                    login(conn)
-                    last = audio(conn)
+                    login(conn, codec=codec)
+                    last = audio(conn, codec=codec)
             log = proc.communicate(timeout=10)[0]
             print(log)
             if retry == 'yes':
                 assert proc.returncode == 0 and 'Output reconnected' in log, log
                 dump = (root / 'dump.ogg').read_bytes()
                 assert dump.startswith(first) and dump.endswith(last)
-                assert dump.count(b'OpusHead') == 2
+                if codec == 'opus':
+                    assert dump.count(b'OpusHead') == 2
             else:
                 assert proc.returncode == 1 and 'reconnect is disabled' in log, log
+        finally:
+            proc.kill()
+            proc.wait()
+
+
+def legacy_stream(destination):
+    with listen() as server:
+        proc = start(server, 'no', destination=destination, codec='mp3')
+        try:
+            with accept(server) as conn:
+                stream = conn.makefile('rb')
+                if destination == 'shoutcast':
+                    assert stream.readline() == b'test#123-long-secret\n'
+                    conn.sendall(b'OK\n')
+                else:
+                    assert stream.readline() == b'SOURCE test#123-long-secret /test.mp3\n'
+                while True:
+                    line = stream.readline()
+                    assert line
+                    if line == b'\n':
+                        break
+                if destination == 'icecast':
+                    conn.sendall(b'OK\n')
+                data = stream.read()
+                stream.close()
+                assert len(data) > 10000
+                if shutil.which('ffmpeg'):
+                    subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-f', 'mp3',
+                                    '-i', '-', '-f', 'null', '-'],
+                                   input=data, timeout=10, check=True)
+            log = proc.communicate(timeout=10)[0]
+            assert proc.returncode == 0 and 'Output failed' not in log, log
         finally:
             proc.kill()
             proc.wait()
@@ -168,9 +206,14 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     alsa = root / 'asound.conf'
     alsa.write_text('pcm.synth { type null }\n')
+    if '#define HAVE_LAME_LIB 1' in Path('config.h').read_text():
+        legacy_stream('shoutcast')
+        legacy_stream('icecast')
     test_tls()
     reconnect('yes')
     reconnect('no')
+    if '#define HAVE_TWOLAME_LIB 1' in Path('config.h').read_text():
+        reconnect('yes', 'mp2')
 
     # A slow reconnect must not block a healthy local recording.
     with listen() as server:

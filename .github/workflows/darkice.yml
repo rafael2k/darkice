@@ -25,6 +25,7 @@ jobs:
           libopus-dev \
           libfaac-dev \
           libfdk-aac-dev \
+          libmp3lame-dev \
           libtwolame-dev \
           libasound2-dev \
           libpulse-dev \
@@ -34,7 +35,7 @@ jobs:
       run: ./autogen.sh
       working-directory: ./darkice
     - name: configure
-      run: ./configure --with-openssl
+      run: ./configure --with-openssl --with-lame
       working-directory: ./darkice
     - name: make
       run: make -j

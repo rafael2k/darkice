@@ -99,7 +99,7 @@ BufferedSink :: init (  Sink          * sink,
     this->bufferEnd    = buffer + bufferSize;
     this->inp          = buffer;
     this->outp         = buffer;
-    this->bOpen        = true;
+    this->bOpen        = sink->isOpen();
 }
 
 

@@ -171,15 +171,16 @@ ShoutCast :: sendLogin ( void )
         os << "\n";
     }
 
-    str = os.str().c_str();
+    const std::string login = os.str();
 
     // Ok, now we send login which will be different of classical Shoutcast
     // if mountPoint is not null and is different from "/" ...
-    sink->write( str, strlen( str));
+    sink->write(login.data(), login.size());
     sink->flush();
 
     /* read the anticipated response: "OK" */
-    len = source->read( resp, STRBUF_SIZE);
+    len = source->read(resp, sizeof(resp) - 1);
+    resp[len] = 0;
     reportEvent(8, "server response length: ", len);
     reportEvent(8, "server response: ", resp);
 

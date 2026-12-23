@@ -38,6 +38,7 @@
 
 
 
+#include <memory>
 #include "Exception.h"
 #include "Util.h"
 #include "LameLibEncoder.h"
@@ -312,14 +313,14 @@ LameLibEncoder :: write (   const void    * buf,
     // NOTE: mp3Size is calculated based on the number of input channels
     //       which may be bigger than need, as output channels can be less
     unsigned int    mp3Size = (unsigned int) (1.25 * nSamples + 7200);
-    unsigned char * mp3Buf  = new unsigned char[mp3Size];
+    std::unique_ptr<unsigned char[]> mp3Buf(new unsigned char[mp3Size]);
     int             ret;
 
     ret = lame_encode_buffer( lameGlobalFlags,
                               leftBuffer,
                               inChannels == 2 ? rightBuffer : leftBuffer,
                               nSamples,
-                              mp3Buf,
+                              mp3Buf.get(),
                               mp3Size );
 
     delete[] leftBuffer;
@@ -327,12 +328,10 @@ LameLibEncoder :: write (   const void    * buf,
 
     if ( ret < 0 ) {
         reportEvent( 3, "lame encoding error", ret);
-        delete[] mp3Buf;
         return 0;
     }
 
-    unsigned int    written = getSink()->write( mp3Buf, ret);
-    delete[] mp3Buf;
+    unsigned int    written = getSink()->write( mp3Buf.get(), ret);
     // just let go data that could not be written
     if ( written < (unsigned int) ret ) {
         reportEvent( 2,
@@ -357,13 +356,13 @@ LameLibEncoder :: flush ( void )
 
     // data chunk size estimate according to lame documentation
     unsigned int    mp3Size = 7200;
-    unsigned char * mp3Buf  = new unsigned char[mp3Size];
+    std::unique_ptr<unsigned char[]> mp3Buf(new unsigned char[mp3Size]);
     int             ret;
 
-    ret = lame_encode_flush( lameGlobalFlags, mp3Buf, mp3Size );
+    ret = lame_encode_flush( lameGlobalFlags, mp3Buf.get(), mp3Size );
 
-    unsigned int    written = getSink()->write( mp3Buf, ret);
-    delete[] mp3Buf;
+    if (ret < 0) throw Exception(__FILE__, __LINE__, "encoder flush failed", ret);
+    unsigned int    written = getSink()->write( mp3Buf.get(), ret);
 
     // just let go data that could not be written
     if ( written < (unsigned int) ret ) {

@@ -494,7 +494,7 @@ DarkIce :: configIceCast (  const Config      & config,
 #endif // HAVE_LAME_LIB || HAVE_TWOLAME_LIB
     }
 
-    noAudioOuts += u;
+    noAudioOuts = u;
 }
 
 
@@ -852,7 +852,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
         encConnector->attach( audioOuts[u].encoder.get());
     }
 
-    noAudioOuts += u;
+    noAudioOuts = u;
 }
 
 
@@ -916,7 +916,7 @@ DarkIce :: configShoutCast (    const Config      & config,
         FileSink                  * localDumpFile   = 0;
         bool                        fileAddDate     = false;
         const char                * fileDateFormat  = 0;
-        AudioEncoder              * encoder         = 0;
+        BufferedSink              * audioOut        = 0;
         int                         bufferSize      = 0;
 
         str         = cs->get( "sampleRate");
@@ -1020,7 +1020,10 @@ DarkIce :: configShoutCast (    const Config      & config,
                                              localDumpFile);
 
 
-        encoder = new LameLibEncoder( audioOuts[u].server.get(),
+        // Buffer the encoded stream as for Icecast. The connector opens
+        // the encoder and performs the source login before capture starts.
+        audioOut = new BufferedSink(audioOuts[u].server.get(), bufferSize);
+        audioOuts[u].encoder = new LameLibEncoder( audioOut,
                                       dsp.get(),
                                       bitrateMode,
                                       bitrate,
@@ -1029,13 +1032,12 @@ DarkIce :: configShoutCast (    const Config      & config,
                                       channel,
                                       lowpass,
                                       highpass );
-        audioOuts[u].encoder = new BufferedSink(encoder, bufferSize, dsp->getSampleSize());
 
         encConnector->attach( audioOuts[u].encoder.get());
 #endif // HAVE_LAME_LIB
     }
 
-    noAudioOuts += u;
+    noAudioOuts = u;
 }
 
 
@@ -1293,7 +1295,7 @@ DarkIce :: configFileCast (  const Config      & config )
         encConnector->attach( audioOuts[u].encoder.get());
     }
 
-    noAudioOuts += u;
+    noAudioOuts = u;
 }
 
 
@@ -1334,7 +1336,7 @@ DarkIce :: setRealTimeScheduling ( void )
         reportEvent( 1,
                      "Could not set POSIX real-time scheduling, "
                      "this may cause recording skips.\n"
-                     "Try to run darkice as the super-user.");
+                     "Check real-time scheduling permissions or set realtime = no.");
     } else {
         /* ask the new priortiy and report it */
         if ( sched_getparam( 0, &param) == -1 ) {

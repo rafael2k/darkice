@@ -5,6 +5,9 @@ Unreleased
     o Recover from full output buffers and failed connections with a fresh
       source login and codec headers. Keep other outputs active (#113).
     o Support verified TLS for Icecast 2 source connections via OpenSSL (#111).
+    o Avoid closing the TwoLAME encoder twice on reconnect or shutdown.
+    o Open the Shoutcast source before capture and buffer encoded MP3.
+      Correct the output count when several destination types are used.
     o Finish timed recordings at the requested input frame.
     o Handle comments mentioning passwords and preserve # in passwords.
     o Make the example a local recording and update the manuals and FAQ.

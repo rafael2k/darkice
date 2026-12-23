@@ -197,7 +197,8 @@ IceCast :: sendLogin ( void )
     sink->flush();
 
     /* read the anticipated response: "OK" */
-    len = source->read( resp, STRBUF_SIZE);
+    len = source->read(resp, sizeof(resp) - 1);
+    resp[len] = 0;
 
     reportEvent(5,resp);
 
