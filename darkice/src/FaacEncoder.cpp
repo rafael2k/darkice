@@ -127,7 +127,7 @@ FaacEncoder :: open ( void )
 #ifdef FAAC_MAX_PEAK_BIT_RATE
     // The ABI 3 field renames landed after the version bump.
     params.channels      = getInChannel();
-    params.object_type   = FAAC_OBJ_LC;
+    params.object_type   = sbr == sbrOn ? FAAC_OBJ_HE_AAC_V1 : FAAC_OBJ_LC;
     if (getOutBitrateMode() == vbr) {
         params.rate_control = FAAC_RC_VBR;
         params.bit_rate     = 0;
@@ -139,8 +139,8 @@ FaacEncoder :: open ( void )
     }
 #else
     params.num_channels  = getInChannel();
-    params.object_type   = FAAC_OBJ_LOW;
-    params.mpeg_version  = FAAC_MPEG2;
+    params.object_type   = sbr == sbrOn ? FAAC_OBJ_HE_AAC_V1 : FAAC_OBJ_LOW;
+    params.mpeg_version  = sbr == sbrOn ? FAAC_MPEG4 : FAAC_MPEG2;
     params.use_tns       = true;
     params.short_control = FAAC_SHORTCTL_NORMAL;
     params.use_lfe       = false;
@@ -172,6 +172,9 @@ FaacEncoder :: open ( void )
     inputSamples   = encInfo.frame_samples * getInChannel();
     maxOutputBytes = encInfo.max_output_bytes;
 #else
+    if (sbr == sbrOn) {
+        throw Exception(__FILE__, __LINE__, "sbr = yes requires FAAC 2.0 or later");
+    }
     char      * faacVersion;
     char      * faacCopyright;
     faacEncGetVersion(&faacVersion, &faacCopyright);
@@ -218,6 +221,7 @@ FaacEncoder :: open ( void )
         faacEncClose(encoderHandle);
         throw;
     }
+    reportEvent(1, sbr == sbrOn ? "HE-AAC (SBR)" : "AAC-LC");
 
     // initialize the resampling converter if needed
     if ( converter ) {

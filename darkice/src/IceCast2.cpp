@@ -142,7 +142,7 @@ IceCast2 :: sendLogin ( void )
     str = " HTTP/1.0";
     sink->write( str, strlen( str));
 
-    // send the content type, Ogg Vorbis
+    // send the content type
     str = "\nContent-type: ";
     sink->write( str, strlen( str));
     switch ( format ) {
@@ -169,6 +169,10 @@ IceCast2 :: sendLogin ( void )
 
         case aacp:
             str = "audio/aacp";
+            break;
+
+        case xaac:
+            str = "audio/usac";
             break;
 
         default:

@@ -43,3 +43,38 @@ jobs:
     - name: make distcheck
       run: make distcheck
       working-directory: ./darkice
+
+  aac:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/checkout@v6
+      with:
+        repository: mstorsjo/fdk-aac
+        ref: a68a51aa45d86a43c7b228e3d45624af09dcdd8d # v3.0.0
+        path: fdk-aac
+    - uses: actions/checkout@v6
+      with:
+        repository: FreewareAdvancedAudio/faac
+        ref: 27618269a685f8142ffb33a37c3a65247cb58d3a # faac-3.1
+        path: faac
+    - name: Build AAC libraries and FDK reference decoder
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libasound2-dev meson ninja-build
+        prefix="$RUNNER_TEMP/aac"
+        cmake -S fdk-aac -B fdk-build -DBUILD_PROGRAMS=ON -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib
+        cmake --build fdk-build --parallel 4 --target install
+        meson setup faac-build faac --prefix="$prefix" --libdir=lib \
+          --buildtype=release -Dfrontend=false -Ddecoder=false
+        meson install -C faac-build
+    - name: Test AAC profiles and decode xHE-AAC without capture hardware
+      working-directory: ./darkice
+      run: |
+        prefix="$RUNNER_TEMP/aac"
+        export PKG_CONFIG_PATH="$prefix/lib/pkgconfig" LD_LIBRARY_PATH="$prefix/lib"
+        ./autogen.sh --with-alsa --with-faac --with-faac-prefix="$prefix" \
+          --with-fdkaac --with-fdk-xhe-aac --without-samplerate
+        make -j4
+        FDK_AAC_DEC="$prefix/bin/aac-dec" TEST_FAAC_SBR=1 make check VERBOSE=1

@@ -88,33 +88,12 @@ aacPlusEncoder :: open ( void )
 		return 1;
 	}
 
-    int aot;
     int bitrate = getOutBitrate() * 1000;
     maxOutputBytes = 20480;
 
-    if (bitrate >= 64000)
-        aot = AOT_AAC_LC;
-    else
-    {
-        if (bitrate < 64000 && bitrate >= 32000)
-            aot = AOT_SBR;
-        else
-            aot = (InChannels == 1)? AOT_SBR : AOT_PS; // HE-AAC / HE-AAC v2
-    }
-
-    switch (aot)
-    {
-    case AOT_AAC_LC:
-        reportEvent(1, "AAC_LC");
-        break;
-    case AOT_SBR:
-        reportEvent(1, "AAC_LC+SBR");
-        break;
-    case AOT_PS:
-        reportEvent(1, "AAC_LC+SBR but Parametric Stereo is strange. Keeping PS off for now");
-        aot = AOT_SBR;
-        break;
-    }
+    const bool useSbr = sbr == sbrOn || (sbr == sbrDefault && bitrate < 64000);
+    const int aot = useSbr ? AOT_SBR : AOT_AAC_LC;
+    reportEvent(1, useSbr ? "HE-AAC (SBR)" : "AAC-LC");
 
     if (aacEncoder_SetParam(encoderHandle, AACENC_AOT, aot) != AACENC_OK) {
         throw Exception( __FILE__, __LINE__,
@@ -206,14 +185,13 @@ aacPlusEncoder :: open ( void )
     // initialize the resampling coverter if needed
     if ( converter ) {
 #ifdef HAVE_SRC_LIB
+        delete[] converterData.data_in;
+        src_reset(converter);
         converterData.input_frames   = 4096/((getInBitsPerSample() / 8) * getInChannel());
         converterData.data_in        = new float[converterData.input_frames*getInChannel()];
         converterData.output_frames  = (int) (converterData.input_frames * resampleRatio + 1);
-        if ((int) inputSamples >  getInChannel() * converterData.output_frames) {
-            resampledOffset       = new float[2 * inputSamples];
-        } else {
-            resampledOffset       = new float[2 * getInChannel() * converterData.input_frames];
-        }
+        delete[] resampledOffset;
+        resampledOffset = new float[inputSamples + getInChannel() * converterData.output_frames];
         converterData.src_ratio      = resampleRatio;
         converterData.end_of_input   = 0;
 #else
@@ -222,6 +200,7 @@ aacPlusEncoder :: open ( void )
         int outCount                 = 2 * getInChannel() * (inputSamples + 1);
         if (resampleRatio > 1)
         outCount = (int) (outCount * resampleRatio);
+        delete[] resampledOffset;
         resampledOffset = new short int[outCount];
 #endif
         resampledOffsetSize = 0;
@@ -364,9 +343,10 @@ aacPlusEncoder :: write (  const void    * buf,
                               ? samples - processedSamples
                               : inputSamples;
 
-            void *tmp = &(b[processedSamples / sampleSize]);
+            // FDK counts interleaved samples, not bytes or channel frames.
+            void *tmp = b + processedSamples * in_elem_size;
             in_buf.bufs = &tmp;
-            input_size = inputSamples * (bitsPerSample / 8);
+            input_size = inSamples * in_elem_size;
             in_args.numInSamples = inSamples;
             in_buf.bufSizes = &input_size;
 
@@ -381,14 +361,17 @@ aacPlusEncoder :: write (  const void    * buf,
                 reportEvent(3, "aacPlusEncoder :: write, couldn't write full data to underlying sink");
             }
             
-            processedSamples += inSamples;
+            if (out_args.numInSamples <= 0) {
+                free(aacplusBuf);
+                throw Exception(__FILE__, __LINE__, "fdk-aac consumed no samples");
+            }
+            processedSamples += out_args.numInSamples;
         }
     }
 
     free(aacplusBuf);
 
-//    return processedSamples;
-    return samples * sampleSize;
+    return processed;
 }
 
 /*------------------------------------------------------------------------------

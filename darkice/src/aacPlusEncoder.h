@@ -127,7 +127,8 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
          *  Lowpass filter. Sound frequency in Hz, from where up the
          *  input is cut.
          */
-        int                             lowpass;
+        int                         lowpass;
+        SbrMode                     sbr;
 
         /**
          *  Initialize the object.
@@ -136,11 +137,16 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
          *  @exception Exception
          */
         inline void
-        init ( Sink           * sink, int lowpass)
+        init ( Sink * sink, int lowpass, SbrMode sbr)
         {
             this->aacplusOpen        = false;
             this->sink            = sink;
             this->lowpass         = lowpass;
+            this->sbr             = sbr;
+            resampledOffset       = 0;
+#ifdef HAVE_SRC_LIB
+            converterData.data_in = 0;
+#endif
 	    
 	    /* TODO: if we have float as input, we don't need conversion */
             if ( getInBitsPerSample() != 16 && getInBitsPerSample() != 32 ) {
@@ -264,6 +270,7 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
          *                       If 0, inSampleRate is used.
          *  @param outChannel number of channels of the output.
          *                    If 0, inChannel is used.
+         *  @param sbr override the default AAC profile selection.
          *  @param lowpass frequency threshold for the lowpass filter.
          *                 Input above this frequency is cut.
          *                 If 0, aacplus's default values are used,
@@ -281,7 +288,8 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
                         double          outQuality,
                         unsigned int    outSampleRate = 0,
                         unsigned int    outChannel    = 0,
-                        int             lowpass       = 0)
+                        int             lowpass       = 0,
+                        SbrMode         sbr           = sbrDefault)
 
                     : AudioEncoder ( sink,
                     				 inSampleRate,
@@ -294,7 +302,7 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
                                      outSampleRate,
                                      outChannel )
         {
-            init( sink, lowpass);
+            init( sink, lowpass, sbr);
         }
 
         /**
@@ -310,6 +318,7 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
          *                       If 0, input sample rate is used.
          *  @param outChannel number of channels of the output.
          *                    If 0, input channel is used.
+         *  @param sbr override the default AAC profile selection.
          *  @param lowpass frequency threshold for the lowpass filter.
          *                 Input above this frequency is cut.
          *                 If 0, aacplus's default values are used,
@@ -324,7 +333,8 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
                         double                  outQuality,
                         unsigned int            outSampleRate = 0,
                         unsigned int            outChannel    = 0,
-                        int                     lowpass       = 0)
+                        int                     lowpass       = 0,
+                        SbrMode                 sbr           = sbrDefault)
 
                     : AudioEncoder ( sink,
                     				 as,
@@ -334,7 +344,7 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
                                      outSampleRate,
                                      outChannel )
         {
-            init( sink, lowpass );
+            init( sink, lowpass, sbr);
         }
 
         /**
@@ -346,7 +356,7 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
         aacPlusEncoder (  const aacPlusEncoder &    encoder )
                     : AudioEncoder( encoder )
         {
-            init( encoder.sink.get(), encoder.lowpass);
+            init( encoder.sink.get(), encoder.lowpass, encoder.sbr);
         }
 
 
@@ -377,7 +387,7 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
             if ( this != &encoder ) {
                 strip();
                 AudioEncoder::operator=( encoder);
-                init( encoder.sink.get(), encoder.lowpass);
+                init( encoder.sink.get(), encoder.lowpass, encoder.sbr);
             }
 
             return *this;
