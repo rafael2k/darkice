@@ -13,6 +13,7 @@
 
 #include <cstring>
 #include <cstdlib>
+#include <vector>
 
 #include "Exception.h"
 #include "Util.h"
@@ -45,15 +46,15 @@ FlacLibEncoder :: init ( unsigned int compression )
 
     this->compression = compression;
 
-    if ( getInBitsPerSample() != 16 ) {
+    if ( getInBitsPerSample() != 16 && getInBitsPerSample() != 24 ) {
         throw Exception( __FILE__, __LINE__,
-                         "only 16 bits per sample supported at the moment",
+                         "FLAC requires 16 or 24 bits per sample",
                          getInBitsPerSample() );
     }
 
-    if ( getInChannel() != 2 ) {
+    if ( getInChannel() != 1 && getInChannel() != 2 ) {
         throw Exception( __FILE__, __LINE__,
-                         "only two channels supported at the moment",
+                         "FLAC requires mono or stereo",
                          getInChannel() );
     }
 
@@ -148,22 +149,19 @@ FlacLibEncoder :: write ( const void   * buf,
 
     unsigned int   bitsPerSample = getInBitsPerSample();
     unsigned char *b = (unsigned char*)buf;
-    const uint32_t samples = len>>1;
-    const uint32_t samples_per_channel = samples/getInChannel();
-    FLAC__int32 *buffer = new FLAC__int32[samples];
-
-    Util::conv<FLAC__int32>(bitsPerSample, b, len, buffer, isInBigEndian());
-
-    if (!FLAC__stream_encoder_process_interleaved(se, buffer,
-                                                  samples_per_channel)) {
-        const char *err = FLAC__stream_encoder_get_resolved_state_string(se);
-        size_t needed = snprintf(NULL, 0, "FLAC encoder error: %s", err) + 1;
-        char *msg = (char *)malloc(needed);
-        snprintf(msg, needed, "FLAC encoder error: %s", err);
-        throw Exception( __FILE__, __LINE__, msg);
+    const uint32_t samples = len / (bitsPerSample / 8);
+    const uint32_t samples_per_channel = samples / getInChannel();
+    std::vector<FLAC__int32> buffer(samples);
+    if (bitsPerSample == 24) {
+        for (uint32_t i = 0; i < samples; ++i)
+            buffer[i] = Util::readS24LE(b + 3*i);
+    } else {
+        Util::conv<FLAC__int32>(bitsPerSample, b, len, buffer.data(), isInBigEndian());
     }
-
-    delete[] buffer;
+    if (!FLAC__stream_encoder_process_interleaved(se, buffer.data(), samples_per_channel)) {
+        throw Exception(__FILE__, __LINE__, "FLAC encoder error: ",
+                        FLAC__stream_encoder_get_resolved_state_string(se));
+    }
     return this->written;
 }
 

@@ -70,7 +70,7 @@ static const char fileid[] = "$Id$";
 bool
 AlsaDspSource :: isBigEndian ( void ) const                  throw ()
 {
-    return SND_PCM_FORMAT_S16 == SND_PCM_FORMAT_S16_BE;
+    return getBitsPerSample() != 24 && SND_PCM_FORMAT_S16 == SND_PCM_FORMAT_S16_BE;
 }
 
 
@@ -83,7 +83,21 @@ AlsaDspSource :: init (  const char      * name )
     pcmName       = Util::strDup( name);
     captureHandle = 0;
     bufferTime    = 1000000; // Do 1s buffering
-    running       = false;
+}
+
+void
+AlsaDspSource :: configureInput(const char *format, bool retry)
+{
+    reconnect = retry;
+    if (!format) return;
+    if (getBitsPerSample() != 24)
+        throw Exception(__FILE__, __LINE__, "sampleFormat requires bitsPerSample = 24");
+    if (Util::strEq(format, "S24_LE"))
+        requestedFormat = SND_PCM_FORMAT_S24_LE;
+    else if (Util::strEq(format, "S24_3LE"))
+        requestedFormat = SND_PCM_FORMAT_S24_3LE;
+    else
+        throw Exception(__FILE__, __LINE__, "sampleFormat must be S24_LE or S24_3LE");
 }
 
 
@@ -124,8 +138,11 @@ AlsaDspSource :: open ( void )
             format = SND_PCM_FORMAT_S16;
             break;
             
+        case 24:
+            format = requestedFormat;
+            break;
         default:
-            return false;
+            throw Exception(__FILE__, __LINE__, "ALSA expects 8, 16 or 24 bits per sample");
     }
 
     if (snd_pcm_open(&captureHandle, pcmName, SND_PCM_STREAM_CAPTURE, 0) < 0) {
@@ -153,6 +170,10 @@ AlsaDspSource :: open ( void )
         throw Exception( __FILE__, __LINE__, "can't set access type");
     }
 
+    if (format == SND_PCM_FORMAT_UNKNOWN) {
+        format = snd_pcm_hw_params_test_format(captureHandle, hwParams, SND_PCM_FORMAT_S24_LE) == 0
+               ? SND_PCM_FORMAT_S24_LE : SND_PCM_FORMAT_S24_3LE;
+    }
     if (snd_pcm_hw_params_set_format(captureHandle, hwParams, format) < 0) {
         snd_pcm_hw_params_free(hwParams);
         close();
@@ -203,7 +224,9 @@ AlsaDspSource :: open ( void )
                         "for use");
     }
 
-    bytesPerFrame = getChannel() * getBitsPerSample() / 8;
+    padded = format == SND_PCM_FORMAT_S24_LE;
+    bytesPerFrame = getSampleSize();
+    reportEvent(2, "ALSA capture format", snd_pcm_format_name(format));
 
     return true;
 }
@@ -216,24 +239,8 @@ bool
 AlsaDspSource :: canRead ( unsigned int    sec,
                            unsigned int    usec )
 {
-    if ( !isOpen() ) {
-        return false;
-    }
-
-    if ( !running ) {
-        snd_pcm_start(captureHandle); 
-        running = true;
-    }
-
-    /*
-     * FIXME How to check for available frames? It
-     * seems like snd_pcm_wait stops working when
-     * it comes to ALSA plugins... :-(
-     *
-     * int milliDelay = sec * 1000 + usec/1000;
-     * return snd_pcm_wait(captureHandle, milliDelay)!=0;
-     */
-    return true; // bad!!
+    // Blocking snd_pcm_readi starts prepared capture devices automatically.
+    return isOpen();
 }
 
 
@@ -244,39 +251,51 @@ unsigned int
 AlsaDspSource :: read (    void          * buf,
                            unsigned int    len )
 {
-    snd_pcm_sframes_t ret;
-
-    if ( !isOpen() ) {
-        return 0;
-    }
-
-    do {
-        ret = snd_pcm_readi(captureHandle, buf, len/bytesPerFrame);
-
-        // Check for buffer overrun
-        if (ret == -EPIPE) {
-            reportEvent(1, "AlsaDspSource :: Buffer overrun!");
-            snd_pcm_prepare(captureHandle);
-            ret = -EAGAIN;
+    if (!isOpen() || len < (unsigned int)bytesPerFrame) return 0;
+    const unsigned int frames = len / bytesPerFrame;
+    for (;;) {
+        if (padded) capture.resize(frames * getChannel() * 4);
+        snd_pcm_sframes_t count = readFrames(padded ? capture.data() : buf, frames);
+        if (count > 0) {
+            // Both ALSA layouts become packed little-endian PCM. Only the
+            // unused high byte of S24_LE is discarded.
+            if (padded) {
+                unsigned char *dst = static_cast<unsigned char *>(buf);
+                for (size_t i = 0; i < size_t(count) * getChannel(); ++i)
+                    memcpy(dst + 3*i, capture.data() + 4*i, 3);
+            }
+            return count * bytesPerFrame;
         }
-    } while (ret == -EAGAIN);
-
-    if ( ret == -EBADFD ) {
-        Exception e = Exception(__FILE__, __LINE__,
-                                "ALSA/PCM device is in a bad state: ",
-                                std::to_string(snd_pcm_state(captureHandle)).c_str());
+        if (count == -EINTR) continue;
+        if (count == -EAGAIN) {
+            snd_pcm_wait(captureHandle, 100);
+            continue;
+        }
+        if (count == -EPIPE || count == -ESTRPIPE) {
+            reportEvent(1, "ALSA capture interrupted", snd_strerror(count));
+            count = snd_pcm_recover(captureHandle, count, 1);
+            if (!count) continue;
+        }
+        if (snd_pcm_state(captureHandle) == SND_PCM_STATE_DISCONNECTED) count = -ENODEV;
+        if (!count) return 0;
         close();
-        throw e;
-    }
+        if (!reconnect || (count != -ENODEV && count != -ENXIO &&
+                           count != -EIO && count != -EBADFD))
+            throw Exception(__FILE__, __LINE__, "ALSA capture failed: ", snd_strerror(count));
 
-    if ( ret < 0 ) {
-        Exception e = Exception(__FILE__, __LINE__, snd_strerror(ret));
-        close();
-        throw e;
+        // Reopen only after a previously working input disappears. Keep
+        // encoders open across the gap and retry the original device name.
+        reportEvent(1, "ALSA input disconnected, retrying", pcmName);
+        do {
+            Util::sleep(1L, 0L);
+            try {
+                if (open()) break;
+            } catch (const Exception &e) {
+                reportEvent(2, "ALSA reopen failed", e.getDescription());
+            }
+        } while (true);
+        reportEvent(1, "ALSA input restored", pcmName);
     }
-
-    running = true;
-    return ret * bytesPerFrame;
 }
 
 
@@ -293,7 +312,6 @@ AlsaDspSource :: close ( void )
     snd_pcm_close(captureHandle);
 
     captureHandle  = 0;
-    running        = false;
 }
 
 #endif // HAVE_ALSA_LIB

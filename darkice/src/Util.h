@@ -121,6 +121,13 @@ class Util
 
 
     public:
+        // Sign-extend a packed signed 24-bit little-endian sample.
+        static inline int readS24LE(const unsigned char *p)
+        {
+            const int value = p[0] | (p[1] << 8) | (p[2] << 16);
+            return (value ^ 0x800000) - 0x800000;
+        }
+
 
         /**
          *  Determine a C string's length.

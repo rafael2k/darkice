@@ -171,6 +171,13 @@ aacSbrMode( const ConfigSection * section )
 }
 #endif
 
+static void
+checkPcmFormat(unsigned int bits, const char *format)
+{
+    if (bits == 24 && !Util::strEq(format, "vorbis") && !Util::strEq(format, "flac"))
+        throw Exception(__FILE__, __LINE__, "24-bit input requires Vorbis or FLAC output: ", format);
+}
+
 static bool
 isXheAac( const char * format )
 {
@@ -264,6 +271,15 @@ DarkIce :: init ( const Config      & config )
                                                     sampleRate,
                                                     bitsPerSample,
                                                     channel );
+    const char *sampleFormat = cs->get("sampleFormat");
+#ifdef SUPPORT_ALSA_DSP
+    if (AlsaDspSource *alsa = dynamic_cast<AlsaDspSource *>(dsp.get())) {
+        alsa->configureInput(sampleFormat, reconnect);
+    } else
+#endif
+    if (bitsPerSample == 24 || sampleFormat) {
+        throw Exception(__FILE__, __LINE__, "24-bit capture requires ALSA");
+    }
     encConnector    = new MultiThreadedConnector( dsp.get(), reconnect );
 
     noAudioOuts = 0;
@@ -296,6 +312,9 @@ DarkIce :: configIceCast (  const Config      & config,
 
         if ( !(cs = config.get( stream)) ) {
             break;
+        }
+        if (dsp->getBitsPerSample() == 24) {
+            throw Exception(__FILE__, __LINE__, "24-bit input requires Vorbis or FLAC output: ", stream);
         }
 
 #if !defined HAVE_LAME_LIB && !defined HAVE_TWOLAME_LIB
@@ -501,6 +520,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
             break;
         }
 
+
         const char                * str;
 
         IceCast2::StreamFormat      format;
@@ -531,6 +551,7 @@ DarkIce :: configIceCast2 (  const Config      & config,
         int                         bufferSize      = 0;
 
         str         = cs->getForSure( "format", " missing in section ", stream);
+        checkPcmFormat(dsp->getBitsPerSample(), str);
         if ( Util::strEq( str, "vorbis") ) {
             format = IceCast2::oggVorbis;
         } else if ( Util::strEq( str, "opus") ) {
@@ -842,6 +863,9 @@ DarkIce :: configShoutCast (    const Config      & config,
         if ( !(cs = config.get( stream)) ) {
             break;
         }
+        if (dsp->getBitsPerSample() == 24) {
+            throw Exception(__FILE__, __LINE__, "24-bit input requires Vorbis or FLAC output: ", stream);
+        }
 
 #ifndef HAVE_LAME_LIB
         throw Exception( __FILE__, __LINE__,
@@ -1020,6 +1044,7 @@ DarkIce :: configFileCast (  const Config      & config )
             break;
         }
 
+
         const char                * str;
 
         const char                * format          = 0;
@@ -1034,7 +1059,9 @@ DarkIce :: configFileCast (  const Config      & config )
         const char                * fileDateFormat  = 0;
 
         format      = cs->getForSure( "format", " missing in section ", stream);
+        checkPcmFormat(dsp->getBitsPerSample(), format);
         if ( !Util::strEq( format, "vorbis")
+          && !Util::strEq( format, "flac")
           && !Util::strEq( format, "opus")
           && !Util::strEq( format, "mp3")
           && !Util::strEq( format, "mp2")
@@ -1159,6 +1186,15 @@ DarkIce :: configFileCast (  const Config      & config )
                                                     sampleRate,
                                                     dsp->getChannel() );
 #endif // HAVE_TWOLAME_LIB
+        } else if ( Util::strEq( format, "flac") ) {
+#ifdef HAVE_FLAC_LIB
+            str = cs->get("compression");
+            audioOuts[u].encoder = new FlacLibEncoder(
+                audioOuts[u].server.get(), dsp.get(), bitrateMode, bitrate, quality,
+                sampleRate, dsp->getChannel(), str ? Util::strToL(str) : 5);
+#else
+            throw Exception(__FILE__, __LINE__, "DarkIce not compiled with Ogg FLAC support");
+#endif
         } else if ( Util::strEq( format, "vorbis") ) {
 #ifndef HAVE_VORBIS_LIB
                 throw Exception( __FILE__, __LINE__,
@@ -1172,7 +1208,7 @@ DarkIce :: configFileCast (  const Config      & config )
                                                     bitrateMode,
                                                     bitrate,
                                                     quality,
-                                                    dsp->getSampleRate(),
+                                                    sampleRate,
                                                     dsp->getChannel() );
 #endif // HAVE_VORBIS_LIB
         } else if ( Util::strEq( format, "opus") ) {

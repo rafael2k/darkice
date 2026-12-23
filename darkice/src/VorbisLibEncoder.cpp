@@ -67,7 +67,9 @@ VorbisLibEncoder :: init ( unsigned int     outMaxBitrate )
 {
     this->outMaxBitrate = outMaxBitrate;
 
-    if ( getInBitsPerSample() != 16 && getInBitsPerSample() != 8 ) {
+    if (getInBitsPerSample() == 24 && getOutSampleRate() != getInSampleRate())
+        throw Exception(__FILE__, __LINE__, "24-bit Vorbis requires matching sample rates");
+    if ( getInBitsPerSample() != 16 && getInBitsPerSample() != 8 && getInBitsPerSample() != 24 ) {
         throw Exception( __FILE__, __LINE__,
                          "specified bits per sample not supported",
                          getInBitsPerSample() );
@@ -292,6 +294,19 @@ VorbisLibEncoder :: write ( const void    * buf,
     unsigned int    channels      = getInChannel();
     unsigned int    bitsPerSample = getInBitsPerSample();
     unsigned int    sampleSize = (bitsPerSample / 8) * channels;
+
+    if (bitsPerSample == 24) {
+        const unsigned int frames = len / sampleSize;
+        if (!frames) return 0;
+        const unsigned char *pcm = static_cast<const unsigned char *>(buf);
+        float **out = vorbis_analysis_buffer(&vorbisDspState, frames);
+        for (unsigned int i = 0; i < frames; ++i)
+            for (unsigned int c = 0; c < channels; ++c, pcm += 3)
+                out[c][i] = Util::readS24LE(pcm) / 8388608.0f;
+        vorbis_analysis_wrote(&vorbisDspState, frames);
+        vorbisBlocksOut();
+        return frames * sampleSize;
+    }
 
     unsigned int i;
 

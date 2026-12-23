@@ -120,7 +120,7 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverterLargeFilter.h\
                         aflibConverterSmallFilter.h
 
-EXTRA_DIST = test-aac.py test-opus.py
+EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py
 check_PROGRAMS = test-buffered
 test_buffered_SOURCES = test-buffered.cpp BufferedSink.cpp Exception.cpp Reporter.cpp
 TESTS = test-buffered
@@ -131,4 +131,15 @@ TESTS += test-aac.py
 endif
 if TEST_OPUS
 TESTS += test-opus.py
+endif
+
+if TEST_ALSA
+check_PROGRAMS += test-alsa
+test_alsa_SOURCES = test-alsa.cpp AlsaDspSource.cpp Util.cpp Exception.cpp Reporter.cpp
+test_alsa_CXXFLAGS = $(ALSA_CFLAGS)
+test_alsa_LDADD = $(ALSA_LIBS)
+TESTS += test-alsa
+endif
+if TEST_PCM24
+TESTS += test-pcm24.py
 endif

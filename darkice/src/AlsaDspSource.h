@@ -48,6 +48,7 @@
 #include "Reporter.h"
 #include "AudioSource.h"
 #include <string>
+#include <vector>
 
 #ifdef HAVE_ALSA_LIB
 #include <alsa/asoundlib.h>
@@ -90,10 +91,10 @@ class AlsaDspSource : public AudioSource, public virtual Reporter
          */
         int bytesPerFrame;
 
-        /**
-         *  Is the stream running?
-         */
-        bool running;
+        snd_pcm_format_t requestedFormat = SND_PCM_FORMAT_UNKNOWN;
+        bool reconnect = true;
+        bool padded = false;
+        std::vector<unsigned char> capture;
 
         /**
          *  Number of useconds to do buffering in the audio device.
@@ -102,6 +103,11 @@ class AlsaDspSource : public AudioSource, public virtual Reporter
 
 
     protected:
+        virtual snd_pcm_sframes_t readFrames(void *buf, snd_pcm_uframes_t frames)
+        {
+            return snd_pcm_readi(captureHandle, buf, frames);
+        }
+
 
         /**
          *  Default constructor. Always throws an Exception.
@@ -133,6 +139,7 @@ class AlsaDspSource : public AudioSource, public virtual Reporter
 
 
     public:
+        void configureInput(const char *format, bool retry);
 
         /**
          *  Constructor.
@@ -165,6 +172,8 @@ class AlsaDspSource : public AudioSource, public virtual Reporter
                     : AudioSource( ds )
         {
             init( ds.pcmName);
+            requestedFormat = ds.requestedFormat;
+            reconnect = ds.reconnect;
         }
 
         /**
@@ -192,6 +201,8 @@ class AlsaDspSource : public AudioSource, public virtual Reporter
                 strip();
                 AudioSource::operator=( ds);
                 init( ds.pcmName);
+                requestedFormat = ds.requestedFormat;
+                reconnect = ds.reconnect;
             }
             return *this;
         }
@@ -232,7 +243,7 @@ class AlsaDspSource : public AudioSource, public virtual Reporter
         /**
          *  Check if the AlsaDspSource can be read from.
          *  Blocks until the specified time for data to be available.
-         *  Puts the PCM into recording mode.
+         *  The first blocking read starts capture.
          *
          *  @param sec the maximum seconds to block.
          *  @param usec micro seconds to block after the full seconds.
@@ -246,7 +257,7 @@ class AlsaDspSource : public AudioSource, public virtual Reporter
 
         /**
          *  Read from the AlsaDspSource.
-         *  Puts the PCM into recording mode.
+         *  The first blocking read starts capture.
          *
          *  @param buf the buffer to read into.
          *  @param len the number of bytes to read into buf

@@ -57,7 +57,10 @@ Optional values:
 .TP
 .I reconnect
 Try to reconnect to the server(s) if the connection is broken during
-streaming, "yes" or "no". (optional parameter, defaults to "yes")
+streaming, "yes" or "no". Defaults to "yes". If a working ALSA capture
+device disconnects, retry the same device name once per second without
+closing the encoders. Use a stable name such as hw:CARD=Audio,DEV=1.
+The initial open must succeed. No silence is inserted during a gap.
 .TP
 .I realtime
 Use POSIX realtime scheduling, "yes" or "no".
@@ -91,7 +94,15 @@ The sample rate to record with, samples per second
 for 11kHz)
 .TP
 .I bitsPerSample
-Number of bits to use for each sample (e.g. 8 bits or 16 bits)
+Number of bits per sample. For native 24-bit ALSA capture set this to 24.
+Use matching input and output sample rates with Ogg Vorbis or Ogg FLAC.
+Other encoders require a supported 8-bit or 16-bit input.
+.TP
+.I sampleFormat
+Optional for 24-bit ALSA input. Select S24_LE (24 bits in a 32-bit
+container) or S24_3LE (packed three-byte samples). If omitted, try
+S24_LE first, then S24_3LE. Use a hardware device (hw:) to avoid
+conversion by ALSA plugins.
 .TP
 .I channel
 Number of channels to record (e.g. 1 for mono, 2 for stereo)
@@ -481,10 +492,12 @@ Required values:
 
 .TP
 .I format
-Supported formats are 'mp3', 'mp2', 'vorbis', 'opus', 'aac', 'aacp'
+Supported formats are 'mp3', 'mp2', 'vorbis', 'flac', 'opus', 'aac', 'aacp'
 and 'xaac' (alias 'xheaac'). Use 'abr' for 'aac' and 'cbr' for 'aacp'
 and 'xaac'. For xHE-AAC use a .loas file and 16-bit mono or stereo
 input with matching sample rate and channel count.
+For lossless Ogg FLAC, use format = flac and optionally set compression
+from 0 to 8 (default 5). The required bitrate setting does not limit FLAC.
 .TP
 .I bitrateMode
 The bit rate mode of the encoding, either "cbr", "abr" or "vbr",
