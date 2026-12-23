@@ -325,7 +325,8 @@ aacPlusEncoder :: write (  const void    * buf,
 
             free(shortData);
 #else
-            in_buf.bufs = &(resampledOffset + (processedSamples * channels));
+            void *pcm = resampledOffset + processedSamples * channels;
+            in_buf.bufs = &pcm;
             input_size = inputSamples * (bitsPerSample / 8);
             in_args.numInSamples = inputSamples;
             in_buf.bufSizes = &input_size;
