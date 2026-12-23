@@ -228,11 +228,31 @@ static GtkWidget *action_button(GtkWidget *box, const char *title, GCallback cal
   return button;
 }
 
+/* Decode our bundled PNG even on systems without external pixbuf loaders. */
+static cairo_status_t read_icon(void *stream, unsigned char *data, unsigned int length) {
+  gsize count;
+  if (!g_input_stream_read_all(stream, data, length, &count, NULL, NULL) || count != length)
+    return CAIRO_STATUS_READ_ERROR;
+  return CAIRO_STATUS_SUCCESS;
+}
+
+static GdkPixbuf *load_icon(void) {
+  g_autoptr(GInputStream) stream = g_resources_open_stream(
+      "/org/darkice/darksnow/icon/darksnow_icon.png", G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
+  if (!stream) return NULL;
+  cairo_surface_t *surface = cairo_image_surface_create_from_png_stream(read_icon, stream);
+  GdkPixbuf *icon = NULL;
+  if (cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS)
+    icon = gdk_pixbuf_get_from_surface(surface, 0, 0,
+        cairo_image_surface_get_width(surface), cairo_image_surface_get_height(surface));
+  cairo_surface_destroy(surface);
+  return icon;
+}
+
 static void create_window(void) {
   window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   gtk_window_set_title(GTK_WINDOW(window), "DarkSnow");
-  g_autoptr(GdkPixbuf) icon = gdk_pixbuf_new_from_resource(
-      "/org/darkice/darksnow/icon/darksnow_icon.png", NULL);
+  g_autoptr(GdkPixbuf) icon = load_icon();
   gtk_window_set_icon(GTK_WINDOW(window), icon);
   gtk_window_set_default_size(GTK_WINDOW(window), 550, -1);
   g_signal_connect(window, "delete-event", G_CALLBACK(main_quit), NULL);
