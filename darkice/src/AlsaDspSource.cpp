@@ -268,8 +268,8 @@ AlsaDspSource :: read (    void          * buf,
         }
         if (count == -EINTR) continue;
         if (count == -EAGAIN) {
-            snd_pcm_wait(captureHandle, 100);
-            continue;
+            count = snd_pcm_wait(captureHandle, 100);
+            if (count >= 0 || count == -EINTR) continue;
         }
         if (count == -EPIPE || count == -ESTRPIPE) {
             reportEvent(1, "ALSA capture interrupted", snd_strerror(count));

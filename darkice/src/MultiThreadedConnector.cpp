@@ -171,7 +171,8 @@ MultiThreadedConnector :: open ( void )
 
         delete[] threads;
         threads = 0;
-
+        pthread_attr_destroy(&threadAttr);
+        Connector::close();
         return false;
     }
 
@@ -196,7 +197,9 @@ MultiThreadedConnector :: transfer ( unsigned long       bytes,
         // No worker uses the previous block after the completion barrier.
         // Capture may block, retry a removed device, or throw.
         if (!source->canRead(sec, usec)) break;
-        unsigned int count = source->read(buffer.data(), bufSize);
+        unsigned int limit = bufSize;
+        if (bytes && bytes - transferred < limit) limit = bytes - transferred;
+        unsigned int count = source->read(buffer.data(), limit);
         if (!count) break;
 
         pthread_mutex_lock(&mutexProduce);
@@ -214,7 +217,7 @@ MultiThreadedConnector :: transfer ( unsigned long       bytes,
                 done &= threads[i].isDone;
                 active |= threads[i].accepting;
             }
-            if (done && active) break;
+            if (done && (active || (bytes && count == bytes - transferred))) break;
             pthread_cond_wait(&condProduce, &mutexProduce);
         }
         bool failed = !running;

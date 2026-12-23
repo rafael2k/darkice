@@ -177,6 +177,11 @@ void XheAacEncoder::release()
 void XheAacEncoder::close()
 {
     if (!isOpen()) return;
+    if (!getSink()->isOpen()) {
+        // The connection failed. No pending packet belongs on the new stream.
+        release();
+        return;
+    }
 
     try {
         if (filled) encode(samples.data(), filled);

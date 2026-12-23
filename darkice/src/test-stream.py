@@ -114,10 +114,11 @@ def test_tls():
         assert proc.returncode == 1 and 'tls = yes or no' in log, log
 
     if '#define HAVE_OPENSSL 1' not in Path('config.h').read_text():
-        with listen() as server:
-            proc = start(server, 'no', 'tls = yes')
-            log = proc.communicate(timeout=10)[0]
-            assert proc.returncode == 1 and 'built with OpenSSL' in log, log
+        for host, option in [('localhost', 'tls = yes'), ('tls://localhost', '')]:
+            with listen() as server:
+                proc = start(server, 'no', option, host)
+                log = proc.communicate(timeout=10)[0]
+                assert proc.returncode == 1 and 'built with OpenSSL' in log, log
         return
     if not shutil.which('openssl'):
         return

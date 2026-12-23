@@ -59,7 +59,7 @@ fileName = {output}
                                    '-f', 's24le', '-'], timeout=10)
     assert 47000 <= len(pcm) // (3 * channels) <= 50000, len(pcm)
     if codec == 'flac':
-        assert pcm == b''.join(samples)[:len(pcm)], '24-bit samples changed'
+        assert pcm == b''.join(samples[:48000 * channels]), '24-bit samples or duration changed'
     else:
         for c in range(channels):
             ch = [int.from_bytes(pcm[i:i+3], 'little', signed=True)

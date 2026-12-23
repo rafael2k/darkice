@@ -92,6 +92,7 @@ FlacLibEncoder :: open ( void )
 
     se = FLAC__stream_encoder_new();
     if (!se) {
+        getSink()->close();
         throw Exception( __FILE__, __LINE__,
                          "FLAC encoder creation error");
     }
@@ -106,6 +107,9 @@ FlacLibEncoder :: open ( void )
                    FlacLibEncoder::encoder_cb,
                    NULL, NULL, NULL, this);
     if (status != FLAC__STREAM_ENCODER_INIT_STATUS_OK) {
+        FLAC__stream_encoder_delete(se);
+        se = NULL;
+        getSink()->close();
         throw Exception( __FILE__, __LINE__,
                          "FLAC encoder initialisation failed");
     }
@@ -126,7 +130,15 @@ FlacLibEncoder :: encoder_cb (const FLAC__StreamEncoder *encoder,
                               uint32_t current_frame,
                               void *flacencoder ) {
     FlacLibEncoder *fle = (FlacLibEncoder*)flacencoder;
-    unsigned int written = fle->getSink()->write(buffer, len);
+    // Report failed writes through the libFLAC callback contract. The
+    // worker will restart the stream when process_interleaved fails.
+    unsigned int written;
+    try {
+        written = fle->getSink()->write(buffer, len);
+    } catch (const Exception &) {
+        return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+    }
+    if (written != len) return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
     // Write callback is called twice; once for the page header, once for the
     // page body. When page header is written, samples is 0.
     if (samples != 0) {
@@ -174,13 +186,17 @@ FlacLibEncoder :: close ( void )
 {
     if ( isOpen() ) {
 
-        FLAC__stream_encoder_finish(se);
-        getSink()->flush();
+        bool finished = FLAC__stream_encoder_finish(se);
         FLAC__stream_encoder_delete(se);
         se = NULL;
 
         encoderOpen = false;
 
+        if (!finished) {
+            getSink()->close();
+            throw Exception(__FILE__, __LINE__, "FLAC stream finalization failed");
+        }
+        getSink()->flush();
         getSink()->close();
     }
 }

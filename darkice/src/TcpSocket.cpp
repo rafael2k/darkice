@@ -271,7 +271,7 @@ static int connectAddress(const sockaddr *addr, socklen_t len)
 }
 
 bool
-TcpSocket :: open ( void )                       
+TcpSocket :: open ( void )
 {
     if (isOpen()) return false;
 #ifdef HAVE_GETADDRINFO

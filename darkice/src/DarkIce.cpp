@@ -1398,7 +1398,7 @@ DarkIce :: encode ( void )
         throw Exception( __FILE__, __LINE__, "can't open connector");
     }
 
-    bytes = dsp->getSampleRate() * dsp->getSampleSize() * duration;
+    bytes = static_cast<unsigned long>(duration) * dsp->getSampleRate() * dsp->getSampleSize();
 
     try {
         len = encConnector->transfer( bytes, 4096, 1, 0 );
