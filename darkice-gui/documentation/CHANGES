@@ -1,3 +1,8 @@
+Unreleased
+  Add Icecast 2 (TLS), 24-bit ALSA layouts and Ogg FLAC to station profiles.
+  Write the required MP3 format for Icecast 1.
+  Update the English and Brazilian Portuguese guides and tooltips.
+
 0.8.0 (2026-12-23)
   Launch DarkIce directly and monitor its output without blocking GTK (#170).
   Stop only the process started by this window and support leaving it running.

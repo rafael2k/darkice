@@ -1,21 +1,95 @@
-DarkIce Frequenty Asked Questions
+DarkIce frequently asked questions
+==================================
 
+Where is configure?
+-------------------
 
-Q: I get the following error:
+Get darkice-VERSION.tar.gz or darksnow-VERSION.tar.gz from the assets at
+https://github.com/rafael2k/darkice/releases. Each builds independently
+with ./configure and make. GitHub's automatic source archives contain a
+snapshot of both projects. For those or a Git checkout, install Autoconf,
+Automake and Libtool and run ./autogen.sh in the project subdirectory.
+See README for the development libraries.
 
-DarkIce: LameLibEncoder.cpp:75: lame lib opening underlying sink error [0]
+Which settings need a newer build?
+-----------------------------------
 
-What am I doing wrong?
+The 1.7 release supports xHE-AAC. Icecast 2 TLS, 24-bit ALSA capture,
+Ogg FLAC file output and the recovery changes described here are in
+development after 1.7. When using DarkSnow, check which darkice executable
+is on PATH. The menu can offer encoders missing from your local build.
 
+How do I check the input before going on air?
+----------------------------------------------
 
-A: This error means (quite anti-intuitively), that darkice coulnd't connect
-   to the streaming server. Please double-check the following values in
-   your config file:
-    - server
-    - port
-    - password
+Use the supplied darkice.cfg in a writable directory and run
+darkice -v 3 -c darkice.cfg. This example needs ALSA and Opus. It replaces
+test.opus. Run as the user who owns the audio session. Use arecord -l for
+hardware devices or arecord -L for ALSA names. Check the sample rate and
+channel count. For JACK, match its sample rate and use jack_auto or connect
+the ports manually with jack. For PulseAudio, use device = pulseaudio.
 
-   If you're streaming to a shoutcast server, make sure that the port
-   you use is the _source_ port, which is usually 1 above the _client_
-   port for shoutcast (the defaults are 8000 for client, 8001 for source).
+What does "opening underlying sink error" or "can't open connector" mean?
+------------------------------------------------------------------------
 
+An encoder may report this when the destination fails to open. Read the
+preceding log lines. For a file, check the directory and write permissions.
+For a server, check the hostname, source port, source credentials and mount
+point. A Shoutcast source port is often one higher than the listener port
+(8001 for listeners on 8000). Ask the server operator for the actual ports.
+An Icecast mount point should be free and entered without a leading slash.
+
+How do I protect the source password?
+-------------------------------------
+
+Use an Icecast 2 TLS source port with server = tls://radio.example.org.
+Use the name on the server certificate. If the certificate uses a private
+CA, set tlsCaFile to the CA bundle in PEM format. Check that the server
+sends the certificate chain. A failed TLS login never falls back to plain
+text. The player URL is configured separately by the server operator.
+
+Keep the configuration private with chmod 600 radio.cfg. Put comments on
+their own lines. A # on a password line is part of the password. Remove
+passwords and authorization headers before sharing logs or configuration.
+
+Will DarkIce recover if the USB device or server disappears?
+------------------------------------------------------------
+
+Initial capture and output startup must succeed. With reconnect = yes,
+DarkIce retries a lost ALSA input by name, so prefer a stable identifier
+such as hw:CARD=Audio,DEV=1 over hw:1,1. No audio is recorded during the
+gap. A failed network output retries its login and starts a fresh stream.
+Audio missed by that output is not replayed. Other outputs continue while
+it retries. Use reconnect = no to exit on disconnection.
+
+Should I use localDumpFile or a separate file output?
+-----------------------------------------------------
+
+localDumpFile saves a copy of the encoded stream. It can contain several
+stream headers after reconnects. For a recording that continues during
+a server outage, add an independent [file-0] with its own encoder. Use
+different filenames. Existing files are truncated on initial creation.
+
+How do I keep the full 24 bits?
+-------------------------------
+
+Use an ALSA hw: device with bitsPerSample = 24. Omit sampleFormat to try
+S24_LE (four bytes per sample) followed by S24_3LE (three bytes). Match
+the hardware rate and channel count. Use format = flac for lossless
+Ogg FLAC or vorbis for lossy output. All outputs share the same input.
+Use 16 bits for configurations that include Opus or AAC.
+
+Why does Opus ask for 48000 Hz?
+-------------------------------
+
+Set sampleRate = 48000 in the Opus output. If the input device runs at
+another rate, leave its actual rate in [input]. For stereo input and a
+mono Icecast 2 Opus stream, set channel = 1 in the output section.
+
+Why does my player handle HE-AAC but fail on xHE-AAC?
+------------------------------------------------------
+
+The aac and aacp encoders send ADTS. The xaac encoder sends USAC in
+LOAS/LATM. Check that the player supports both this codec and transport.
+Use a 16-bit input, bitrateMode = cbr and a mount point such as radio.loas.
+Omit sbr and ps for xaac. See README for encoder libraries and examples.

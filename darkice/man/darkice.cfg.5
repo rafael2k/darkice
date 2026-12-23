@@ -1,764 +1,271 @@
-.TH darkice.cfg 5 "April 3, 2024" "DarkIce" "DarkIce live audio streamer"
+.TH DARKICE.CFG 5 "December 2026" "DarkIce" "File Formats"
 .SH NAME
-darkice.cfg \- configuration file for darkice
+darkice.cfg \- configure live audio capture, recording and streaming
 .SH DESCRIPTION
+Pass a configuration file to
+.B darkice \-c
+or use the default
+.IR /etc/darkice.cfg .
+Use one [general] section, one [input] section and at least one output.
+All outputs use the same input. Section order is unimportant.
 .PP
-The configuration file consists of sections, with key = value pairs
-separated with spaces and/or tabs inside each secion:
-
-.nf
-[section1]
-# this is a whole line comment
-key = value
-an ugly key name = long value    # this end is a comment too
-
-[section2]
-# this is a whole line comment in section 2
-key = value
-an ugly key name = long value    # this end is a comment too
-.fi
-
-A proper
-.B DarkIce
-configuration file contains the following sections:
-.nf
-[general]
-[input]
-[icecast-0] ... [icecast-7]
-[icecast2-0] ... [icecast2-7]
-[shoutcast-0] ... [shoutcast-7]
-[file-0] ... [file-7]
-.fi
-
-The order of the sections is not important. Sections [general] and [input]
-are required, and at least one of [icecast-x], [icecast2-x], [shoutcast-x] 
-or [file-x] is needed.
-
-In particular, the following sections and values are recognized:
+Write one key = value per line. Names are case sensitive. Keep lines
+under 256 bytes. Spaces and tabs around values are trimmed. Use unquoted
+values. A # starts a comment except in a password value, where it is
+literal. Put comments on separate lines. Restrict file permissions to
+the account running DarkIce.
 .PP
-.B [general]
-
-This section describes general operational parameters (required).
-
-Required values:
-
+Number outputs consecutively from zero within each type. For example,
+use [icecast2-0], [icecast2-1] and [file-0] for two Icecast 2 streams
+and one independent recording. The examples below can be combined.
+.SH GENERAL
+The [general] section requires duration and bufferSecs.
 .TP
 .I duration
-Time for DarkIce to run, in seconds.  If 0, run forever.
+Seconds of audio to capture. Set to 0 to run continuously.
 .TP
 .I bufferSecs
-Data read from the sound card is buffered before sent to
-the encoder. Each buffer will be able to hold this
-many seconds of samples.
-
-.PP
-Optional values:
-
+Positive number of seconds of input audio used to size buffers.
 .TP
 .I reconnect
-Try to reconnect to the server(s) if the connection is broken during
-streaming, "yes" or "no". Defaults to "yes". If a working ALSA capture
-device disconnects, retry the same device name once per second without
-closing the encoders. Use a stable name such as hw:CARD=Audio,DEV=1.
-The initial open must succeed. No silence is inserted during a gap.
+Default yes. Initial capture and output startup must succeed.
+If an ALSA device disconnects, DarkIce retries its configured name once
+per second. The encoders stay open and no silence is inserted.
+Use a stable card name if a device can be unplugged.
+.PP
 After a connection failure or full network buffer, DarkIce retries the
 failed output with a new login and codec headers. Other active outputs
-continue. With reconnect = no, a lost connection stops DarkIce with a
-nonzero exit status.
+continue. Missed audio is discarded for that stream. With reconnect = no,
+a lost connection or device stops DarkIce with a nonzero exit status.
 .TP
 .I realtime
-Use POSIX realtime scheduling, "yes" or "no".
-(optional parameter, defaults to "yes")
+Request POSIX real-time scheduling. Default yes. Set to no for normal
+scheduling.
 .TP
-.I rtprio 
-Scheduling priority for the realtime threads.
-(optional parameter, defaults to 4)
-
-
-.PP
-.B [input]
-
-This section describes the input (required).
-
-Required values:
-
+.I rtprio
+Real-time scheduling priority. Default 4.
+.SH INPUT
+The [input] section requires device, sampleRate, bitsPerSample and channel.
 .TP
 .I device
-Specify the device to record from, which can be an OSS DSP device,
-an ALSA source, PulseAudio source or you can use Jack audio.
-- OSS DSP audio device to record from (e.g. /dev/dsp)
-- ALSA DSP device name (e.g. hwplug:0,0)
-- for PulseAudio use "pulseaudio"
-- the string 'jack', to have an unconnected Jack port, or
-  'jack_auto' to automatically make Jack connect to the first source.
+An ALSA name such as default or hw:CARD=Audio,DEV=1, an OSS device such
+as /dev/dsp, pulseaudio for PulseAudio, jack for manual JACK connections
+or jack_auto to connect to the first JACK sources.
 .TP
 .I sampleRate
-The sample rate to record with, samples per second
-(e.g. 44100 for 44.1kHz CD-quality audio, 22050 for 22kHz or 11025
-for 11kHz)
+Capture rate in Hz, for example 48000. Match the server rate for JACK.
 .TP
 .I bitsPerSample
-Number of bits per sample. For native 24-bit ALSA capture set this to 24.
-Use matching input and output sample rates with Ogg Vorbis or Ogg FLAC.
-Other encoders require a supported 8-bit or 16-bit input.
+Use 16 for most inputs. Some encoders also accept 8. Native 24-bit input
+requires ALSA and every output must use Vorbis or FLAC at the input rate.
+Use an ALSA hw: device to avoid conversion by plugins.
+.TP
+.I channel
+Number of input channels. Use 1 for mono or 2 for stereo.
 .TP
 .I sampleFormat
-Optional for 24-bit ALSA input. Select S24_LE (24 bits in a 32-bit
-container) or S24_3LE (packed three-byte samples). If omitted, try
-S24_LE first, then S24_3LE. Use a hardware device (hw:) to avoid
-conversion by ALSA plugins.
-.TP
-.I channel
-Number of channels to record (e.g. 1 for mono, 2 for stereo)
+Optional 24-bit ALSA layout. S24_LE carries 24 bits in a four-byte
+container. S24_3LE packs each sample into three bytes. If omitted,
+DarkIce tries S24_LE first, then S24_3LE.
 .TP
 .I jackClientName
-The name of the jack input channel created by darkice if device=jack
-is specified.
+Optional JACK client name.
 .TP
 .I paSourceName
-The name of the PulseAudio source to use. It can be "default", an index or a device string obtained from running "pactl list"
-
-.PP
-.B [icecast-x]
-
-This section describes an output to an
-.B IceCast 1.3.x
-server or
-.B Darwin Streaming Server
-, while encoding
-with a lame encoder. There may be at most 8 outputs, numbered from 0 ... 7.
-The number is included in the section name (e.g. [icecast-0] ... [icecast-7]).
-The stream will be reachable at
-.I http://<server>:<port>/<mountPoint>
-
-Required values:
-
-.TP
-.I bitrateMode
-The bit rate mode of the encoding, either "cbr", "abr" or "vbr",
-standing for constant bit rate, average bit rate and variable bit
-respectively. Use the bitrate and/or quality values to specify details
-of the appropriate bit rate mode.
-.TP
-.I bitrate
-Bit rate to encode to in kBits / sec (e.g. 96). Only used when cbr or
-abr bit rate modes are specified.
-.TP
-.I quality
-The quality of encoding a value between 0.0 .. 1.0 (e.g. 0.8), with 1.0 being
-the highest quality. Use a value greater than 0.0. Only used when cbr or vbr
-bit rate modes are specified.
+PulseAudio source name, index or default. Use pactl list short sources
+to find the available sources.
+.SH ICECAST 2
+Each [icecast2-N] requires server, port, password, mountPoint, format
+and the encoder settings described below.
 .TP
 .I server
-The
-.B IceCast
-server's name (e.g. yp.yourserver.com)
+Hostname or address, without a port or path. Use a prefix such as
+tls://radio.example.org for a direct TLS connection. A bare name uses
+plain text unless tls = yes.
 .TP
 .I port
-The port to connect to the IceCast server (e.g. 8000)
+Source port supplied by the server operator. For TLS, use the TLS source
+port. Player URLs may use a different host or port.
+.TP
+.I username
+Source login name. Default source.
 .TP
 .I password
-The password to use to connect to the
-.B IceCast
-server
+Source password. Do not append a comment to this line.
 .TP
 .I mountPoint
-Mount point for the stream on the server
-
-.PP
-Optional values:
-
-.TP
-.I sampleRate
-The sample rate of the encoded mp3 output. If not specified, defaults
-to the value of the input sample rate.
-.TP
-.I channel
-Number of channels for the mp3 output (e.g. 1 for mono, 2 for stereo).
-If not specified, defaults to the value of the input sample rate.
-.TP
-.I name
-Name of the stream
-.TP
-.I description
-Description of the stream
-.TP
-.I url
-Url related to the stream
-.TP
-.I genre
-Genre of the stream
-.TP
-.I public
-"yes" or "no", whether the stream is public
-.TP
-.I remoteDumpFile 
-The file the
-.B IceCast
-server should dump the contents of
-this stream on its side.
-.TP
-.I localDumpFile
-Dump the same mp3 data sent to the
-.B IceCast
-server to this local file.
-.TP
-.I fileAddDate
-"yes" or "no" if you want to automatically insert a date string in 
-the localDumpFile name before its extension or at the end of file name if
-no extension present
-.TP
-.I fileDateFormat
-The date format to use for appending the date to the dump file name.
-Defaults to "[%m-%d-%Y-%H-%M-%S]". All format strings acceptable by strftime()
-can be used, see the strftime man page for details. Only applicable is
-fileAddDate is "true".
-.TP
-.I lowpass
-Lowpass filter setting for the lame encoder, in Hz. Frequencies above
-the specified value will be cut.
-If not set or set to 0, the encoder's default behaviour is used.
-If set to -1, the filter is disabled.
-.TP
-.I highpass
-Highpass filter setting for the lame encoder, in Hz. Frequencies below
-the specified value will be cut.
-If not set or set to 0, the encoder's default behaviour is used.
-If set to -1, the filter is disabled.
-.TP
-.I compression
-Compression level of the FLAC encoder.
-An integer value between 0 (fast, least compression)
-and 8 (slow, most compression).
-If not set, the encoder's default value (5) is used.
-
-.PP
-.B [icecast2-x]
-
-This section describes an output to an
-.B IceCast2
-server, while encoding with the ogg vobis encoder.
-There may be at most 8 outputs, numbered from 0 ... 7.
-The number is included in the section name (e.g. [icecast2-0] ... [icecast2-7]).
-The stream will be reachable at
-.I http://<server>:<port>/<mountPoint>
-.P
-.B DarkIce
-supports both fixed bitrate and variable bitrate vorbis streams. When
-using fixed bitrate, specify the bitrate using the
-.I bitrate
-field. When using variable bitrate, specify the quality of the stream by the
-.I quality
-field, which is a value between 0.0 and 1.0.
-
-Required values:
-
-.TP
-.I format
-Format of the stream sent to the
-.B IceCast2
-server. Supported formats are 'vorbis', 'opus', 'flac', 'mp3', 'mp2',
-\&'aac', 'aacp' and 'xaac' (also accepted as 'xheaac').
-Use 'xaac' for xHE-AAC (USAC) with fdk-xhe-aac 3.0.0 or newer.
-It requires 'cbr', 16-bit mono or stereo PCM, and matching input and
-output sample rates and channel counts. The stream uses LATM/LOAS
-framing with media type audio/usac.
-.TP
-.I bitrateMode
-The bit rate mode of the encoding, either "cbr", "abr" or "vbr",
-standing for constant bit rate, average bit rate and variable bit
-respectively. Use the bitrate and/or quality values to specify details
-of the appropriate bit rate mode. Ogg Opus only supports 'cbr' and 'abr'.
-.TP
-.I bitrate
-Bit rate to encode to in kBits / sec (e.g. 96). Only used when cbr or
-abr bit rate modes are specified.
-.TP
-.I quality
-The quality of encoding a value between 0.0 .. 1.0 (e.g. 0.8), with 1.0 being
-the highest quality. Use a value greater than 0.0. Only used when vbr
-bit rate mode is specified for Ogg Vorbis format, or in vbr and abr
-modes for mp3 and mp2 format.
-.TP
-.I server
-The
-.B IceCast2
-server's name (e.g. yp.yourserver.com)
-.TP
-.I port
-The port to connect to the IceCast server (e.g. 8000)
-.TP
-.I password
-The password to use to connect to the
-.B IceCast2
-server
-.TP
-.I mountPoint
-Mount point for the stream on the server
-
-.PP
-Optional values:
-
+Stream path without the leading slash, for example radio.opus.
 .TP
 .I tls
-Set to yes for a direct TLS connection to an Icecast 2 source listener.
-Use the TLS port configured by the server operator. The default is no.
-A server name prefixed with tls:// also requires TLS. DarkIce checks the
-server certificate and the configured hostname or IP address before
-sending the source login. Requires an OpenSSL-enabled build.
+Set to yes to require TLS with a bare server name. The tls:// prefix is
+preferable when sharing files with older versions that ignore unknown
+options. Combining that prefix with tls = no is an error.
+.PP
+TLS requires a build with OpenSSL 1.1.1 or later. DarkIce uses TLS 1.2
+or later and checks the certificate chain and server name or IP address
+before sending credentials. A verification failure stops the connection.
+There is no fallback to plain text. This setting protects the source
+connection only.
 .TP
 .I tlsCaFile
-Optional path to a PEM file of trusted CA certificates for this output.
-If omitted, OpenSSL uses the system trust store. Requires TLS.
-.TP
-.I sampleRate
-The sample rate of the encoded output. If not specified, defaults
-to the value of the input sample rate.  Please note that Ogg Opus
-only supports 48kHz sample rate, and will resample to this rate.
-.TP
-.I channel
-Number of channels for the output (e.g. 1 for mono, 2 for stereo).
-If not specified, defaults to the value of the input sample rate.
-Different channels for input and output are only supported for mp3,
-but not for Ogg Vorbis.
-.TP
-.I sbr
-For 'aac' (FAAC) and 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v1
-with spectral band replication or 'no' to select AAC-LC.
-FAAC defaults to AAC-LC and requires version 2.0 or newer with SBR
-support for HE-AAC. FDK-AAC defaults to HE-AAC below 64 kbit/s
-and AAC-LC otherwise. With an LC-only FDK build, automatic selection
-uses AAC-LC and explicit HE-AAC requests fail. Omit this option for 'xaac'.
-.TP
-.I ps
-For 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v2 with parametric
-stereo. The default is 'no'. This requires stereo input and output
-and enables SBR. Omit 'sbr' or set it to 'yes'. Players without
-parametric stereo support may play the mono core only.
-.TP
-.I liveLoudness
-For 'xaac' only, set the live loudness level in LUFS.
-The range is \-31 to \-10 and the default is \-23.
-.TP
-.I maxBitrate
-The maximum bitrate of the stream. Only used when in cbr mode and in
-Ogg Vorbis format.
-.TP
-.I name
-Name of the stream
-.TP
-.I description
-Description of the stream
-.TP
-.I url
-Url related to the stream
-.TP
-.I genre
-Genre of the stream
-.TP
-.I public
-"yes" or "no", whether the stream is public
-.TP
-.I localDumpFile
-Dump the same encoded data sent to the
-.B IceCast2
-server to this local file.
-.TP
-.I fileAddDate
-"yes" or "no" if you want to automatically insert a date string in 
-the localDumpFile name before its extension or at the end of file name if
-no extension present
-.TP
-.I fileDateFormat
-The date format to use for appending the date to the dump file name.
-Defaults to "[%m-%d-%Y-%H-%M-%S]". All format strings acceptable by strftime()
-can be used, see the strftime man page for details. Only applicable is
-fileAddDate is "true".
-.TP
-.I lowpass
-Lowpass filter setting for the lame encoder, in Hz. Frequencies above
-the specified value will be cut.
-If not set or set to 0, the encoder's default behaviour is used.
-If set to -1, the filter is disabled.
-Only has effect if the mp3 or mp2 format is used.
-.TP
-.I highpass
-Highpass filter setting for the lame encoder, in Hz. Frequencies below
-the specified value will be cut.
-If not set or set to 0, the encoder's default behaviour is used.
-If set to -1, the filter is disabled.
-Only has effect if the mp3 or mp2 format is used.
-
-.PP
-.B [shoutcast-x]
-
-This section describes an output to a
-.B ShoutCast
-server, while encoding
-with a lame encoder. There may be at most 8 outputs, numbered from 0 ... 7.
-The number is included in the section name
-(e.g. [shoutcast-0] ... [shoutcast-7]).
-The stream will be reachable at
-.I http://<server>:<port-1>/
-
-Required values:
-
-.TP
-.I bitrateMode
-The bit rate mode of the encoding, either "cbr", "abr" or "vbr",
-standing for constant bit rate, average bit rate and variable bit
-respectively. Use the bitrate and/or quality values to specify details
-of the appropriate bit rate mode.
-.TP
-.I bitrate
-Bit rate to encode to in kBits / sec (e.g. 96). Only used when cbr or
-abr bit rate modes are specified.
-.TP
-.I quality
-The quality of encoding a value between 0.0 .. 1.0 (e.g. 0.8), with 1.0 being
-the highest quality. Use a value greater than 0.0. Only used when cbr or vbr
-bit rate modes are specified.
-.TP
-.I server
-The
-.B ShoutCast
-server's name (e.g. yp.yourserver.com)
-.TP
-.I port
-The source port to connect to the ShoutCast server (e.g. 8001)
-.TP
-.I password
-The password to use to connect to the
-.B ShoutCast
-server
-
-.PP
-Optional values:
-
-.TP
-.I mountPoint
-Mount point for the stream on the server. Only works on Darwin Streaming
-Server, the original Shoutcast server does not support mount points
-.TP
-.I sampleRate
-The sample rate of the encoded mp3 output. If not specified, defaults
-to the value of the input sample rate.
-.TP
-.I channel
-Number of channels for the mp3 output (e.g. 1 for mono, 2 for stereo).
-If not specified, defaults to the value of the input sample rate.
-.TP
-.I name
-Name of the stream
-.TP
-.I url
-Url related to the stream
-.TP
-.I genre
-Genre of the stream
-.TP
-.I public
-"yes" or "no", whether the stream is public
-.TP
-.I irc
-IRC information related to the stream
-.TP
-.I aim
-AIM information related to the stream
-.TP
-.I icq
-ICQ information related to the stream
-.TP
-.I lowpass
-Lowpass filter setting for the lame encoder, in Hz. Frequencies above
-the specified value will be cut.
-If not set or set to 0, the encoder's default behaviour is used.
-If set to -1, the filter is disabled.
-.TP
-.I highpass
-Highpass filter setting for the lame encoder, in Hz. Frequencies below
-the specified value will be cut.
-If not set or set to 0, the encoder's default behaviour is used.
-If set to -1, the filter is disabled.
-.TP
-.I localDumpFile
-Dump the same mp3 data sent to the
-.B ShoutCast
-server to this local file.
-.TP
-.I fileAddDate
-"yes" or "no" if you want to automatically insert a date string in 
-the localDumpFile name before its extension or at the end of file name if
-no extension present
-.TP
-.I fileDateFormat
-The date format to use for appending the date to the dump file name.
-Defaults to "[%m-%d-%Y-%H-%M-%S]". All format strings acceptable by strftime()
-can be used, see the strftime man page for details. Only applicable is
-fileAddDate is "true".
-.PP
-.B [file-x]
-
-This section describes an output to a local file.
-There may be at most 8 outputs, numbered from 0 ... 7.
-The number is included in the section name (e.g. [file-0] ... [file-7]).
-
-Required values:
-
+Optional path to a PEM bundle of trusted CA certificates for this TLS
+connection. Without it DarkIce uses the system trust store.
+.SH ENCODER SETTINGS
+For Icecast 2 and file outputs, select an encoder supported by the build.
+Legacy server restrictions are listed below.
 .TP
 .I format
-Supported formats are 'mp3', 'mp2', 'vorbis', 'flac', 'opus', 'aac', 'aacp'
-and 'xaac' (alias 'xheaac'). Use 'abr' for 'aac' and 'cbr' for 'aacp'
-and 'xaac'. For xHE-AAC use a .loas file and 16-bit mono or stereo
-input with matching sample rate and channel count.
-For lossless Ogg FLAC, use format = flac and optionally set compression
-from 0 to 8 (default 5). The required bitrate setting does not limit FLAC.
+Use opus, vorbis or flac for Ogg audio, mp3 for LAME, mp2 for TwoLAME,
+aac for FAAC, aacp for FDK-AAC or xaac for xHE-AAC.
+The alias xheaac also selects xaac.
 .TP
 .I bitrateMode
-The bit rate mode of the encoding, either "cbr", "abr" or "vbr",
-standing for constant bit rate, average bit rate and variable bit
-respectively. Use the bitrate and/or quality values to specify details
-of the appropriate bit rate mode.
+Required. Select cbr for constant, abr for average or vbr for variable
+bitrate. Supported modes depend on the encoder. Use cbr for Opus,
+FDK-AAC and xHE-AAC, and abr for FAAC.
 .TP
 .I bitrate
-Bit rate to encode to in kBits / sec (e.g. 96). Only used when cbr or
-abr bit rate modes are specified.
+Target in kbit/s, for example 96. A positive bitrate is required for
+cbr and abr. File outputs require this field in all modes.
+For FLAC, specify cbr and a placeholder such as 128. FLAC is lossless
+and its actual bitrate varies with the signal.
 .TP
 .I quality
-The quality of encoding a value between 0.0 .. 1.0 (e.g. 0.8), with 1.0 being
-the highest quality. Use a value greater than 0.0. Only used when cbr or vbr
-bit rate modes are specified.
+Required for vbr. Use a value between 0.0 and 1.0, for example 0.5
+for Vorbis. Higher values request higher quality.
 .TP
-.I fileName
-The name of the local file to save the encoded data into.
-
-.PP
-Optional values:
-
+.I maxBitrate
+Optional maximum in kbit/s for Icecast 2 Vorbis in cbr mode.
 .TP
-.I sbr
-For 'aac' (FAAC) and 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v1
-with spectral band replication or 'no' to select AAC-LC.
-FAAC defaults to AAC-LC and requires version 2.0 or newer with SBR
-support for HE-AAC. FDK-AAC defaults to HE-AAC below 64 kbit/s
-and AAC-LC otherwise. With an LC-only FDK build, automatic selection
-uses AAC-LC and explicit HE-AAC requests fail. Omit this option for 'xaac'.
-.TP
-.I ps
-For 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v2 with parametric
-stereo. The default is 'no'. This requires stereo input and output
-and enables SBR. Omit 'sbr' or set it to 'yes'. Players without
-parametric stereo support may play the mono core only.
-.TP
-.I liveLoudness
-For 'xaac' only, set the live loudness level in LUFS.
-The range is \-31 to \-10 and the default is \-23.
+.I compression
+FLAC compression level from 0 to 8. Default 5.
 .TP
 .I sampleRate
-The sample rate of the encoded mp3 output. If not specified, defaults
-to the value of the input sample rate.
-Only used if the output format is mp3.
+Output rate in Hz. Defaults to the input rate. Use 48000 for Opus.
+FLAC, 24-bit Vorbis and xHE-AAC require the input rate.
 .TP
-.I lowpass
-Lowpass filter setting for the lame encoder, in Hz. Frequencies above
-the specified value will be cut.
-If not set or set to 0, the encoder's default behaviour is used.
-If set to -1, the filter is disabled.
-Only used if the output format is mp3.
+.I channel
+Defaults to the input channel count. For stereo 16-bit input, set
+channel = 1 in an Opus output to downmix it to mono. Keep the input
+channel count for xHE-AAC and 24-bit audio.
 .TP
-.I highpass
-Highpass filter setting for the lame encoder, in Hz. Frequencies below
-the specified value will be cut.
-If not set or set to 0, the encoder's default behaviour is used.
-If set to -1, the filter is disabled.
-Only used if the output format is mp3.
-
-.PP
-A sample configuration file follows. This file makes
-.B DarkIce
-stream for 1 minute (60 seconds) from the audio device
-.I /dev/dsp
-at 22.05kHz, 16 bit stereo.
-It will build up a connection to the
-.B IceCast
-server yp.yourserver.com on port 8000 with the password "hackme".
-The stream will be encoded to 96 kb/s mp3 with quality 0.8, and will be
-reachable at
-.I http://yp.yourserver.com:8000/live96
-to mp3 players.
-The encoding session will be stored by
-.B IceCast
-in the file
-.I /tmp/server-dump.mp3
-on the server side, and also by
-.B DarkIce
-in the file
-.I /tmp/encoder-dump.mp3
-on the encoder side.
-
+.I "lowpass, highpass"
+Optional MP3 filter cutoff frequencies in Hz.
+.SS AAC profiles
+FAAC and FDK-AAC produce ADTS. The xaac encoder requires fdk-xhe-aac
+from FDK-AAC 3 or later and 16-bit mono or stereo input. It sends USAC
+in LOAS/LATM. Use a compatible player and a mount such as radio.loas.
+.TP
+.I sbr
+For aac and aacp, yes requests HE-AAC v1 and no requests AAC-LC.
+By default FAAC selects AAC-LC. FDK-AAC selects HE-AAC below 64 kbit/s
+when supported and AAC-LC otherwise. Explicit HE-AAC requires a library
+with SBR support. For FAAC this requires version 2 or later.
+.TP
+.I ps
+Set to yes for HE-AAC v2 with parametric stereo. Requires aacp and
+stereo input and output. This enables SBR and conflicts with sbr = no.
+The default is off. Omit both ps and sbr for xaac.
+.TP
+.I liveLoudness
+For xaac, set the live loudness level from \-31 to \-10 LUFS.
+Default \-23.
+.SH LEGACY SERVERS
+.SS Icecast 1
+Use [icecast-N] with server, port, password, mountPoint and encoder
+settings. Specify format = mp3 or format = mp2. The optional
+.I remoteDumpFile
+requests a server-side recording on servers that support it.
+.SS Shoutcast
+Use [shoutcast-N] with server, port, password, bitrateMode and bitrate.
+DarkIce uses LAME for MP3. The source port is often one higher than the
+listener port, for example 8001 for a listener on 8000. Optional fields
+include mountPoint, irc, aim and icq. TLS settings apply only to Icecast 2.
+.SH STREAM INFORMATION
+.TP
+.I "name, url, genre"
+Optional station name, website and music genre.
+.TP
+.I description
+Optional stream description for Icecast.
+.TP
+.I public
+Set to yes to request directory listing. Default no. This setting does
+not restrict access by listeners.
+.SH RECORDINGS
+Use a [file-N] section with fileName, format, bitrateMode and bitrate
+to record independently of the server. Use distinct filenames for each
+output. Existing files are truncated on initial creation.
+.TP
+.I fileName
+Output path for a file section. The encoder sets the container even if
+the filename extension differs. FLAC is stored in Ogg.
+.TP
+.I localDumpFile
+Optional path in a server section to save the outgoing encoded stream.
+After a reconnect DarkIce appends the new stream, including its headers.
+Use a separate file output to keep recording through network outages.
+.TP
+.I fileAddDate
+Set to yes to insert the local date and time before the extension of a
+fileName or localDumpFile. Default no.
+.TP
+.I fileDateFormat
+Optional
+.BR strftime (3)
+pattern for fileAddDate. The default is [%m-%d-%Y-%H-%M-%S].
+.SH EXAMPLES
+.SS Record a ten-second Opus clip
 .nf
 [general]
-duration        = 60
-bufferSecs      = 5
+duration = 10
+bufferSecs = 2
+realtime = no
+reconnect = yes
 
 [input]
-device          = /dev/dsp
-sampleRate      = 22050
-bitsPerSample   = 16
-channel         = 2
-
-[icecast-0]
-bitrateMode     = cbr
-bitrate         = 96
-quality         = 0.8
-server          = yp.yourserver.com
-port            = 8000
-password        = hackme
-mountPoint      = live96
-name            = DarkIce trial
-description     = This is only a trial
-url             = http://www.yourserver.com
-genre           = live
-public          = no
-remoteDumpFile  = /tmp/server-dump.mp3
-localDumpFile   = /tmp/encoder-dump.mp3
-fileAddDate     = no
-.fi
-
-
-.PP
-The following sample configuration file simply encodes the 16 bit stereo
-44.1 kHz sound card input into Ogg Vorbis at average bit rate 96 kb/s for 60
-seconds, and saves it in the local file at /tmp/save.ogg.
-
-.nf
-[general]
-duration        = 60
-bufferSecs      = 5
-
-[input]
-device          = /dev/dsp
-sampleRate      = 44100
-bitsPerSample   = 16
-channel         = 2
+device = default
+sampleRate = 48000
+bitsPerSample = 16
+channel = 2
 
 [file-0]
-format          = vorbis
-bitrateMode     = abr
-bitrate         = 96
-fileName        = /tmp/save.ogg
+format = opus
+bitrateMode = cbr
+bitrate = 96
+fileName = test.opus
 .fi
-
-
+.SS Add a verified Icecast 2 stream
+Set duration = 0 for continuous operation. Replace the server, source
+port and password. Keep [file-0] for a simultaneous local recording.
 .PP
-A bit more complicated sample follows. This one makes
-.B DarkIce
-stream for 1 hour (3600 seconds) from the audio device
-.I /dev/dsp
-at 44.1kHz, 16 bit stereo.
-
-It will build up a connection to an
-.B IceCast
-server yp.your-ice-server.com on port 8000 with the password "ice-hackme".
-The sound for this stream will be cut at 10500 Hz from above.
-The stream will be encoded to average bit rate 96 kb/s mp3 and resampled to
-22.05kHz and 1 channel (mono).
-The stream will be reachable at
-.I http://yp.your-ice-server.com:8000/live96
-to mp3 players.
-The encoding session will be stored by
-.B IceCast
-in the file
-.I /tmp/live96.mp3
-on the server side.
-
-It will also connect to a
-.I ShoutCast
-server at yp.your-shout-server.com on port 8001 with the password "shout-hackme"
-This stream will be encoded to constant bit rate 128 kb/s mp3 with quality
-0.8, and will be reachable at
-.I http://yp.your-shout-server.com:8000
-to mp3 players.
-
 .nf
-[general]
-duration        = 3600
-bufferSecs      = 5
-
-[input]
-device          = /dev/dsp
-sampleRate      = 22050
-bitsPerSample   = 16
-channel         = 2
-
-[icecast-0]
-sampleRate      = 22050
-channel         = 1
-bitrateMode     = abr
-bitrate         = 96
-lowpass         = 10500
-server          = yp.your-ice-server.com
-port            = 8000
-password        = ice-hackme
-mountPoint      = live96
-name            = DarkIce trial
-description     = This is only a trial
-url             = http://www.yourserver.com
-genre           = live
-public          = yes
-remoteDumpFile  = /tmp/live96.mp3
-
-[shoutcast-0]
-bitrateMode     = cbr
-bitrate         = 128
-quality         = 0.8
-server          = yp.your-shout-server.com
-port            = 8001
-password        = shout-hackme
-name            = DarkIce trial
-url             = http://www.yourserver.com
-genre           = live
-public          = yes
-irc             = irc.yourserver.com
-aim             = aim here
-icq             = I see you too
+[icecast2-0]
+server = tls://radio.example.org
+port = 8443
+password = YOUR_SOURCE_PASSWORD
+mountPoint = radio.opus
+name = Studio Radio
+public = no
+format = opus
+bitrateMode = cbr
+bitrate = 96
 .fi
-
-
-.SH BUGS
+.SS Record xHE-AAC
+Use this in place of [file-0] with the 16-bit input above.
 .PP
-Lots of bugs.
-
-
+.nf
+[file-0]
+format = xaac
+bitrateMode = cbr
+bitrate = 32
+liveLoudness = \-23
+fileName = capture.loas
+.fi
 .SH "SEE ALSO"
-darkice(1)
-
-
+.BR darkice (1),
+.BR darksnow (1),
+.BR strftime (3)
 .SH AUTHOR
 Akos Maroy
 .I <darkeye@tyrell.hu>
-
-
-.SH LINKS
-Project homepage:
-.I http://darkice.org/
-
-.B IceCast
-homepage:
-.I http://www.icecast.org/
-
-.B ShoutCast
-homepage:
-.I http://www.shoutcast.com/
-
-.B Lame
-homepage:
-.I http://www.mp3dev.org/mp3/
-
-.B Ogg Vorbis
-homepage:
-.I http://www.xiph.org/ogg/vorbis/
-
-.B Ogg Opus
-homepage:
-.I http://www.opus-codec.org/

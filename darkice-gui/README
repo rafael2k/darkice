@@ -1,51 +1,91 @@
-DarkSnow is a GTK 3 desktop frontend for DarkIce. Run it as the user
-who owns your audio session, including when you use JACK.
+DarkSnow
+========
+
+DarkSnow is a GTK 3 desktop interface for DarkIce. It starts the darkice
+executable on your PATH. Run both as the user who owns the audio session.
+The available devices and encoders depend on how DarkIce was built.
+
+Icecast 2 (TLS), the 24-bit input choices and Ogg FLAC file recording
+require the development versions after DarkSnow 0.8.0 and DarkIce 1.7.
 
 Build and run
 -------------
 
-Install a C compiler, make, pkg-config, GTK 3 development
-files (3.20 or newer), GLib 2.52 or newer with glib-compile-resources,
-gettext and DarkIce.
+Install a C compiler, make, pkg-config, GTK 3 development files (3.20 or
+newer), GLib 2.52 or newer with glib-compile-resources, gettext and DarkIce.
+In an unpacked darksnow-VERSION.tar.gz release directory, run
 
     ./configure
     make
     ./darksnow
 
-For a Git checkout, install Autoconf and Automake and run ./autogen.sh
-in place of ./configure. Pass --prefix=/usr to select an
-installation prefix. The default is /usr/local. Run make install to install
-the program, the desktop entry, the man page and the Portuguese translation.
-Use make check with Xvfb and xauth to run the GTK tests without audio hardware.
+For Git or GitHub's automatic source archives, install Autoconf and
+Automake and run ./autogen.sh in darkice-gui instead of ./configure.
+If you also built DarkIce from Git, run from darkice-gui with
 
-First stream
-------------
+    PATH="$PWD/../darkice/src:$PATH" ./darksnow
 
-1. Enter the server, port, mount point and password under Server Options.
-   Choose Icecast 2 (TLS) for a TLS-enabled source listener and enter its
-   TLS port. This needs a TLS-capable DarkIce build and a certificate
-   trusted by your system. For a local recording, choose File and select
-   a Local Dump File instead.
-2. In Audio Options, choose your input and codec. Use jack_auto to connect
-   the first JACK outputs or jack for manual connections. Match the JACK
-   sample rate and select 16 bits per sample. For native 24-bit ALSA
-   capture, choose 24 to detect the layout or select S24_LE or S24_3LE
-   explicitly. Use ogg/vorbis or ogg/flac for these inputs.
-3. For xHE-AAC, use a DarkIce build with fdk-xhe-aac, choose xaac and
-   Constant bitrate, and try 32 kb/s stereo with a radio.loas mount point.
-4. Click Start Streaming. Show Details displays the encoder output.
-   The status reflects the local DarkIce process. Check the log or connect
-   a listener to confirm playback.
+Use make check with Xvfb and xauth for headless tests and make distcheck
+to test a source archive. The default installation prefix is /usr/local.
+Use --prefix=/usr to change it. Run make install to install the program,
+desktop entry, icon, manual and Brazilian Portuguese translation.
 
-Stop Streaming stops only the DarkIce instance launched by this window.
-File > Quit lets you keep the stream running. A new DarkSnow window cannot
-control a detached process.
+Record a test clip
+------------------
 
-Configuration
--------------
+1. Under Server Options, choose File as the destination. Use Local Dump
+   File to select a new filename such as test.opus. An existing file may
+   be overwritten. No server or password is needed.
+2. Under Audio Options, try default for ALSA, 48000 Hz, 16 bits, stereo,
+   ogg/opus, Constant and 96 kb/s. Match the channels to your device.
+3. Click Start Streaming. After a few seconds click Stop Streaming and
+   play the file. If it fails, set the verbosity to 3 and use Show Details.
 
-DarkSnow restores the last settings from ~/.darksnow/darksnow.cfg.
-File > Open Configuration and Save Configuration work with DarkSnow's
-key=value profiles. The generated ~/.darksnow/darkice.cfg is for DarkIce.
-Both files can contain the station password in plain text. DarkSnow writes
-them with owner-only permissions.
+Go on air
+---------
+
+Choose Icecast 2 and supply the hostname, source port, mount point
+(e.g. radio.opus) and source password. For encryption choose Icecast 2
+(TLS), enter the hostname on the certificate without a scheme or path
+and specify the TLS source port. DarkSnow adds tls://. DarkIce needs
+OpenSSL and a certificate trusted by your system. For Icecast 1 and
+Shoutcast, DarkSnow uses MP3.
+
+Set the station name under Streaming Description. Clear Local Dump File
+unless you want a copy of the encoded stream. Start Streaming launches
+DarkIce. Show Details displays the log. The status tracks the local
+process, so check the listener URL in a player to confirm playback.
+
+For JACK, use jack_auto to connect automatically or jack to connect
+manually. Match the JACK rate and use 16 bits. For PulseAudio, choose
+pulseaudio to use the default source.
+
+For native 24-bit ALSA audio, use a hardware name such as
+hw:CARD=Audio,DEV=1. Choose 24 to detect the layout, 24 (S24_LE) for
+four-byte samples or 24 (S24_3LE) for packed samples. Choose ogg/vorbis
+or ogg/flac with File or Icecast 2. FLAC is lossless.
+
+For xHE-AAC use a DarkIce build with fdk-xhe-aac. Choose 16 bits, xaac
+and Constant. Try 32 kb/s stereo with a radio.loas mount point. Use a
+player that supports USAC in LOAS/LATM.
+
+DarkIce retries a lost ALSA input by name and reconnects a dropped stream
+by default. Check Show Details if audio stops. Stop Streaming stops only
+the process launched by this window. File > Quit lets you keep the stream
+running. A new window cannot control a detached process.
+
+Profiles and advanced settings
+------------------------------
+
+File > Open Configuration and Save Configuration use DarkSnow profiles.
+DarkSnow restores ~/.darksnow/darksnow.cfg at startup. It writes a
+separate ~/.darksnow/darkice.cfg for DarkIce. Both may contain a plain
+text password and are written with owner-only permissions.
+
+For a private CA (tlsCaFile), multiple outputs or reconnect = no, copy
+the generated DarkIce configuration to a separate private file, edit it
+and run darkice -c with that path. DarkSnow regenerates its own copy.
+See darkice.cfg(5) for details.
+
+Report problems at https://github.com/rafael2k/darkice/issues with the
+versions and logs. Remove credentials before posting.

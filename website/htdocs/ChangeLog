@@ -1,3 +1,32 @@
+Unreleased
+    o Reopen a disconnected ALSA device when reconnect is enabled (#217).
+    o Preserve native S24_LE and S24_3LE input in the Vorbis and FLAC
+      encoding paths. Add Ogg FLAC file recording (#220, #221).
+    o Recover from full output buffers and failed connections with a fresh
+      source login and codec headers. Keep other outputs active (#113).
+    o Support verified TLS for Icecast 2 source connections via OpenSSL (#111).
+    o Finish timed recordings at the requested input frame.
+    o Handle comments mentioning passwords and preserve # in passwords.
+    o Make the example a local recording and update the manuals and FAQ.
+
+23-12-2026 DarkIce 1.7 released
+    o Add xHE-AAC (USAC) encoding for Icecast 2 and files through fdk-xhe-aac.
+    o Support FAAC 2.x and 3.x alongside the legacy API, based on PRs #216
+      by Daeho Ro and #219 by Nils Schimmelmann. Add manual SBR selection
+      for FAAC and FDK-AAC. Enable optional HE-AAC v2 with ps = yes
+      for stereo FDK-AAC output.
+    o Fix the FDK-AAC build without libsamplerate (#218), mono PCM offsets,
+      buffered writes across the ring boundary (#215) and file output reuse.
+    o Fix PulseAudio handle initialization and cleanup (#202).
+    o Resample high-rate Opus input safely, honor mono output and keep
+      simultaneous stereo output intact (#126).
+    o Stop JACK callbacks before releasing ports (#104) and drop whole
+      periods on overflow to keep channels synchronized.
+
+    o Drain buffered audio on flush and handle short writes without
+      skipping bytes or spinning on a stalled output (#100, #215).
+    o Ship standalone DarkIce and DarkSnow source tarballs (#211).
+
 03-01-2020 Darkice 1.4 released
     Shoutcast and Icecast 2 connection issues fixed:
 

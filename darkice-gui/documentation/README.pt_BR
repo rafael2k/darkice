@@ -1,4 +1,4 @@
-# darksnow - uma interface grafica em GTK 3 para o darkice
+# darksnow - uma interface gráfica em GTK 3 para o darkice
 # Copyright (C) 2004  Rafael Diniz
 # 
 # This program is free software; you can redistribute it and/or
@@ -15,32 +15,112 @@
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
-Este eh o darksnow, uma interface grafica para o darkice (darkice.sf.net) desenvolvida por Rafael Diniz.
+DarkSnow
+========
 
-Pre-requisitos:
-- darkice 0.14 (darkice 0.15 para suporte ao jack),
-- GTK 3,
-- linux 2.4 ou superior e provavelmente qualquer sistema BSD recente (incluindo OpenBSD, NetBSD, FreeBSD,
-Solaris e MacOS X).
+O DarkSnow é uma interface gráfica em GTK 3 para o DarkIce. Ele executa
+o programa darkice encontrado no PATH. Use a mesma conta da sua sessão
+de áudio. Os dispositivos e codificadores disponíveis dependem das
+bibliotecas usadas na compilação do DarkIce.
 
-Para compilar o programa, digite:
-$ ./autogen.sh --prefix=/usr
-$ make
-e para instalar, como root:
-# make install
-ou, se voce usa Slackware, crie um pacote (como root):
-# make make_pkg
-e instale ou atualize usando
-# make install_pkg
-ou
-# make upgrade_pkg
+As opções Icecast 2 (TLS), entrada de 24 bits e gravação em Ogg FLAC
+exigem as versões de desenvolvimento posteriores ao DarkSnow 0.8.0 e
+ao DarkIce 1.7.
 
+Compilação e instalação
+-----------------------
 
-Para executar o programa, digite:
-$ darksnow
+Instale um compilador C, make, pkg-config, os arquivos de desenvolvimento
+do GTK 3 (3.20 ou superior), GLib 2.52 ou superior com glib-compile-resources,
+gettext e DarkIce. Extraia o pacote darksnow-VERSÃO.tar.gz, entre na pasta
+e execute
 
-Qualquer problema, mande um email para:
-rafael@riseup.net
+    ./configure
+    make
+    ./darksnow
 
-_A Revolu��o ser� transmitida pela Internet_
-Saia da Internet, vejo voc� nas ruas!
+Se você clonou o repositório ou baixou o código gerado automaticamente
+pelo GitHub, instale também Autoconf e Automake. Na pasta darkice-gui,
+use ./autogen.sh no lugar de ./configure. Se você compilou o DarkIce
+no mesmo repositório, inicie o DarkSnow a partir de darkice-gui com
+
+    PATH="$PWD/../darkice/src:$PATH" ./darksnow
+
+Para executar os testes sem monitor, instale Xvfb e xauth e rode
+make check. Use make distcheck para testar o pacote de código-fonte.
+A instalação usa /usr/local por padrão. Para mudar o destino, passe
+--prefix=/usr ao configurar. O comando make install instala o programa,
+o atalho, o ícone, o manual e a tradução para português do Brasil.
+
+No Slackware, configure com --prefix=/usr. Use make make_pkg para criar
+o pacote, make install_pkg para instalar ou make upgrade_pkg para atualizar.
+
+Teste de gravação
+-----------------
+
+1. Em Opções do Servidor, selecione File como destino. Clique em Arquivo
+   de Gravação Local e escolha um nome novo, como teste.opus. Um arquivo
+   existente pode ser sobrescrito. Você não precisa de servidor nem senha.
+2. Em Opções de Áudio, experimente a entrada ALSA default, 48000 Hz,
+   16 bits, estéreo, ogg/opus, taxa Constante e 96 kb/s. Ajuste o número
+   de canais de acordo com o dispositivo.
+3. Clique em Iniciar Transmissão. Após alguns segundos, clique em Parar
+   Transmissão e ouça o arquivo. Se houver erro, ajuste o nível de
+   detalhes para 3 e clique em Mostrar Detalhes.
+
+Transmissão ao vivo
+-------------------
+
+Selecione Icecast 2. Informe o nome do servidor, a porta de transmissão,
+o ponto de montagem (por exemplo, radio.opus) e a senha da fonte de áudio.
+Para usar criptografia, escolha Icecast 2 (TLS), informe o nome que consta
+no certificado, sem protocolo nem caminho, e indique a porta TLS. O DarkSnow
+acrescenta tls://. O DarkIce precisa de suporte a OpenSSL e o sistema deve
+confiar no certificado. Para Icecast 1 e Shoutcast, o DarkSnow usa MP3.
+
+Preencha o nome da rádio em Descrição da Transmissão. Limpe o campo de
+gravação local se não quiser guardar uma cópia da transmissão. Clique em
+Iniciar Transmissão e acompanhe as mensagens em Mostrar Detalhes. O estado
+indica se o processo local está ativo. Abra o endereço dos ouvintes em um
+reprodutor para conferir o áudio.
+
+Para JACK, use jack_auto para conectar automaticamente ou jack para
+conectar as portas manualmente. Use a taxa de amostragem do JACK e
+16 bits. Para usar a fonte padrão do PulseAudio, selecione pulseaudio.
+
+Para capturar em 24 bits com ALSA, indique o dispositivo de hardware,
+por exemplo hw:CARD=Audio,DEV=1. Escolha 24 para detecção automática,
+24 (S24_LE) para amostras em quatro bytes ou 24 (S24_3LE) para amostras
+em três bytes. Use ogg/vorbis ou ogg/flac com File ou Icecast 2. O FLAC
+preserva o áudio sem perdas.
+
+Para xHE-AAC, use o DarkIce compilado com fdk-xhe-aac. Escolha 16 bits,
+xaac e taxa Constante. Experimente 32 kb/s em estéreo com o ponto de
+montagem radio.loas. Use um reprodutor compatível com USAC em LOAS/LATM.
+
+Por padrão, se a conexão cair, o DarkIce tenta se reconectar. Se perder
+o dispositivo ALSA, ele tenta reabri-lo pelo nome. Acompanhe as tentativas
+em Mostrar Detalhes. Parar Transmissão encerra apenas o processo iniciado
+pela janela atual. Em Arquivo > Sair, escolha Continuar transmitindo para
+manter o processo em execução. Uma nova janela não controla esse processo.
+
+Perfis e configurações avançadas
+---------------------------------
+
+No menu Arquivo, use Abrir Configuração e Salvar Configuração para os
+perfis do DarkSnow. Ao iniciar, o programa restaura as opções do arquivo
+~/.darksnow/darksnow.cfg. Ele gera ~/.darksnow/darkice.cfg para o DarkIce.
+Os dois arquivos podem conter a senha em texto simples e são gravados
+com acesso restrito ao proprietário.
+
+Para usar uma autoridade certificadora privada (tlsCaFile), configurar
+várias saídas ou desativar a reconexão (reconnect = no), copie o arquivo
+gerado para outro arquivo privado, edite a cópia e execute darkice -c
+com o caminho dela. O DarkSnow recria seu próprio arquivo. Consulte
+darkice.cfg(5) para conhecer todas as opções.
+
+Relate problemas em https://github.com/rafael2k/darkice/issues. Informe
+as versões e as mensagens de erro. Remova as senhas antes de publicar.
+
+_A Revolução será transmitida pela Internet_
+Saia da Internet, vejo você nas ruas!
