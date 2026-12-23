@@ -130,7 +130,7 @@ BufferedSink :: strip ( void )
     }
 
     sink = 0;                                   // delete the reference
-    delete buffer;
+    delete[] buffer;
 }
 
 
@@ -231,6 +231,7 @@ BufferedSink :: store (     const void    * buffer,
         // inp -> bufferEnd, then from buffer ->
 
         memcpy( inp, buf, i);
+        buf += i;
         i = size - i;
         if ( (i % chunkSize) != 0 ) {
             throw Exception(__FILE__, __LINE__, "copy quantity not aligned", i);
