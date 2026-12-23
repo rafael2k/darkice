@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/org/darkice/darksnow">
+    <file>icon/darksnow_icon.png</file>
+  </gresource>
+</gresources>

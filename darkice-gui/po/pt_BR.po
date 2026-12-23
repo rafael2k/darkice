@@ -459,3 +459,9 @@ msgstr "Informe o servidor, a porta e o ponto de montagem."
 #, c-format
 msgid "DarkIce configuration line too long for %.*s."
 msgstr "Linha de configuração do DarkIce muito longa para %.*s."
+
+msgid "Stream live audio or record to a file with DarkIce."
+msgstr "Transmita áudio ao vivo ou grave em arquivo com o DarkIce."
+
+msgid "DarkSnow on GitHub"
+msgstr "DarkSnow no GitHub"

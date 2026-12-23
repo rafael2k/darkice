@@ -41,6 +41,8 @@ static void wait_for_stop(void) {
 }
 
 static gboolean exercise(gpointer unused) {
+  /* The About dialog uses the window icon even before make install. */
+  g_assert_true(GDK_IS_PIXBUF(gtk_window_get_icon(GTK_WINDOW(window))));
   g_autoptr(GError) error = NULL;
   g_autofree char *saved = g_build_filename(g_get_home_dir(), "radio.cfg", NULL);
   g_autofree char *description = g_strnfill(400, 'a');

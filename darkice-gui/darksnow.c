@@ -93,9 +93,18 @@ static void choose_file(GtkWidget *widget, gpointer data) {
 
 static void about(GtkWidget *widget, gpointer data) {
   const char *authors[] = {"Rafael Diniz", NULL};
-  gtk_show_about_dialog(GTK_WINDOW(window), "program-name", "DarkSnow",
-      "version", VERSION, "authors", authors, "logo-icon-name", "darksnow",
-      "website", "https://github.com/rafael2k/darkice", NULL);
+  const char *artists[] = {"Eddy Parris", NULL};
+  gtk_show_about_dialog(GTK_WINDOW(window),
+      "program-name", "DarkSnow",
+      "version", VERSION,
+      "logo", gtk_window_get_icon(GTK_WINDOW(window)),
+      "comments", gettext("Stream live audio or record to a file with DarkIce."),
+      "website", "https://github.com/rafael2k/darkice/tree/master/darkice-gui",
+      "website-label", gettext("DarkSnow on GitHub"),
+      "license-type", GTK_LICENSE_GPL_2_0,
+      "authors", authors,
+      "artists", artists,
+      NULL);
 }
 
 static void menu_item(GtkWidget *menu, const char *title, GCallback callback, gpointer data) {
@@ -222,7 +231,9 @@ static GtkWidget *action_button(GtkWidget *box, const char *title, GCallback cal
 static void create_window(void) {
   window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   gtk_window_set_title(GTK_WINDOW(window), "DarkSnow");
-  gtk_window_set_icon_name(GTK_WINDOW(window), "darksnow");
+  g_autoptr(GdkPixbuf) icon = gdk_pixbuf_new_from_resource(
+      "/org/darkice/darksnow/icon/darksnow_icon.png", NULL);
+  gtk_window_set_icon(GTK_WINDOW(window), icon);
   gtk_window_set_default_size(GTK_WINDOW(window), 550, -1);
   g_signal_connect(window, "delete-event", G_CALLBACK(main_quit), NULL);
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
