@@ -17,12 +17,14 @@
  *
  */
 
-#ifndef __CONFIG_FILES_H__
-#define __CONFIG_FILES_H__
+#ifndef DARKSNOW_CONFIG_FILES_H
+#define DARKSNOW_CONFIG_FILES_H
 
-/* writes darksnow config file to disk. if opt != 0, save in path, else, save in darksnow config directory */
-gboolean darksnow_config_store( char opt, char *save_path);
+#include <gtk/gtk.h>
 
-gboolean darksnow2darkice_cfg();
+gboolean darksnow_config_load(const char *path, GError **error);
+gboolean darksnow_config_store(const char *path, GError **error);
+gboolean darkice_config_store(GError **error);
+const char *field_text(GtkWidget *widget);
 
 #endif

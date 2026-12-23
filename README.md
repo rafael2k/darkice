@@ -1,0 +1,104 @@
+# DarkIce
+
+[![DarkIce build](https://github.com/rafael2k/darkice/actions/workflows/darkice.yml/badge.svg?branch=master)](https://github.com/rafael2k/darkice/actions/workflows/darkice.yml)
+[![DarkSnow build](https://github.com/rafael2k/darkice/actions/workflows/darkice-gui.yml/badge.svg?branch=master)](https://github.com/rafael2k/darkice/actions/workflows/darkice-gui.yml)
+
+**DarkIce** captures live audio, encodes it, and sends it to Icecast or Shoutcast. A single input can feed several stations and a local recording at the same time. Run DarkIce from the command line or use [DarkSnow](#darksnow), its GTK 3 desktop interface.
+
+[Record a test clip](#record-a-test-clip) · [Stream to Icecast](#stream-to-icecast) · [Choose a codec](#choose-a-codec) · [Configuration reference](darkice/man/darkice.cfg.5)
+
+## Build on Linux
+
+This example uses ALSA capture and Ogg Opus. On Debian or Ubuntu, install the build tools and development libraries, then run these commands from the repository root.
+
+```sh
+sudo apt install build-essential autoconf automake libtool pkg-config libasound2-dev libogg-dev libopus-dev
+(cd darkice && ./autogen.sh --with-alsa --with-opus && make -j4)
+```
+
+The executable is `darkice/src/darkice`. The build also detects other installed audio and codec libraries. See the [build notes](darkice/README) for optional AAC support.
+
+## Record a test clip
+
+Save this as `radio.cfg`. It records ten seconds from the default ALSA input to `test.opus` without a streaming server. Choose a new filename if you want to keep an existing recording.
+
+```ini
+[general]
+duration = 10
+bufferSecs = 2
+realtime = no
+
+[input]
+device = default
+sampleRate = 48000
+bitsPerSample = 16
+channel = 2
+
+[file-0]
+format = opus
+bitrateMode = cbr
+bitrate = 96
+fileName = test.opus
+```
+
+```sh
+./darkice/src/darkice -v 3 -c radio.cfg
+```
+
+Play `test.opus` to check the input and levels. For a mono microphone, set `channel = 1`. For JACK, build with JACK support, use `device = jack_auto` and match the JACK server's sample rate. Run DarkIce as the user who owns the audio session.
+
+## Stream to Icecast
+
+Keep the `[general]` and `[input]` sections, set `duration = 0` for continuous streaming, and replace `[file-0]` with the section below. Replace `YOUR_SOURCE_PASSWORD` with your Icecast source password and keep the configuration private.
+
+```ini
+[icecast2-0]
+server = 127.0.0.1
+port = 8000
+password = YOUR_SOURCE_PASSWORD
+mountPoint = radio.opus
+name = Studio Radio
+public = no
+format = opus
+bitrateMode = cbr
+bitrate = 96
+```
+
+Run the same command and open `http://127.0.0.1:8000/radio.opus` in an Opus player. For a remote server, substitute its hostname in both places. To archive the outgoing stream, add `localDumpFile = archive.opus` to the Icecast section.
+
+## Choose a codec
+
+These are the `format` values for Icecast 2. Available codecs depend on the libraries found at build time.
+
+| Format | Audio | Encoder |
+| --- | --- | --- |
+| `opus` | Ogg Opus | libopus |
+| `vorbis` | Ogg Vorbis | libvorbis |
+| `flac` | Ogg FLAC | libFLAC |
+| `mp3` | MP3 | LAME |
+| `mp2` | MP2 | TwoLAME |
+| `aac` | AAC-LC or HE-AAC v1 | FAAC |
+| `aacp` | AAC-LC, HE-AAC v1 or HE-AAC v2 | FDK-AAC |
+| `xaac` | xHE-AAC (USAC in LOAS/LATM) | fdk-xhe-aac from FDK-AAC 3 or newer |
+
+For **xHE-AAC**, build with `--with-fdk-xhe-aac` and try `format = xaac`, `bitrate = 32` and `mountPoint = radio.loas` in the Icecast example. Use a player that supports USAC in LOAS/LATM, such as [aac-play](https://github.com/Drm-tools/fdk-aac_drm#live-icecast-player). The [AAC guide](darkice/README) covers loudness, SBR and parametric stereo.
+
+## DarkSnow
+
+DarkSnow starts DarkIce, shows its log and lets you save station profiles. To try both programs from the checkout, run these commands from the repository root after building DarkIce.
+
+```sh
+sudo apt install libgtk-3-dev gettext
+(cd darkice-gui && ./autogen.sh && make -j4)
+PATH="$PWD/darkice/src:$PATH" ./darkice-gui/darksnow
+```
+
+Choose the server under **Server Options**, then select the capture device and encoder under **Audio Options**. Click **Start Streaming** and use **Show Details** to see DarkIce's output. DarkSnow saves its own profiles separately from the configuration passed to DarkIce. See the [DarkSnow guide](darkice-gui/README).
+
+![DarkSnow Audio Options during a stereo Ogg Opus stream](darkice-gui/documentation/darksnow.png)
+
+## Documentation and support
+
+- [Command-line options](darkice/man/darkice.1) · [Configuration reference](darkice/man/darkice.cfg.5) · [Example configurations](darkice/darkice.cfg)
+- [Report an issue](https://github.com/rafael2k/darkice/issues) with your OS, DarkIce version, input device, codec and log output. Remove passwords from configs and logs before posting.
+- [DarkIce contributors](darkice/AUTHORS) · [DarkSnow credits](darkice-gui/documentation/CREDITS) · [DarkIce license](darkice/COPYING) · [DarkSnow license](darkice-gui/documentation/LICENSE)

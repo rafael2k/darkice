@@ -17,55 +17,17 @@
  *
  */
 
-#ifndef __INTERFACE_H__
-#define __INTERFACE_H__
+#ifndef DARKSNOW_INTERFACE_H
+#define DARKSNOW_INTERFACE_H
 
-#ifndef __GTK_H__
 #include <gtk/gtk.h>
-#endif
 
-/* Callback for button_start click */
-void dark_start (GtkWidget *widget, gpointer data);
-
-/* Callback for button_stop click */
-void dark_stop (GtkWidget *widget, gpointer data);
-
-/* Callback for button_load click */
-void dark_load (GtkWidget *widget, gpointer data);
-
-/* Callback for OK button of the "Open File" file selector, displayed by dark_open */
-void dark_put_in_box (GtkWidget *widget, gint response_id, gpointer data);
-
-/* Callback for OK button of the "Save File" file selector, displayed by dark_save */
-void dark_write_config ( GtkWidget *widget, gint response_id, gpointer data );
-
-/* Callback for the local dump file selector 'ok' button */
-void dark_localdump (GtkWidget *widget, gint response_id,  gpointer data);
-
-/* Cleans the buffer inside the view box */
-void clean_text_view_memory();
-
-/* The function that updates the streaming status */
-gboolean status_loop (gboolean foo);
-
-/* The function that updates the darkice output window, when option == 1, means that     */
-/* the "streaming_started" flag will be ignored, if option == 0, the "streaming_started" */
-/* flag will not be ignored and the debug window will not be updated.                    */
-gboolean text_box_loop (int option);
-
-/* Callback that call the gtk_main_quit() */
-gboolean delete_event (GtkWidget *widget, GdkEvent *event, gpointer data );
-
-/* Callback that call the gtk_main_quit() without killing darkice */
-gboolean delete_event_nd (GtkWidget *widget, GdkEvent *event, gpointer data );
-
-/* Callback that shows a dialog asking for killing or not darkice before quitting */
-gboolean main_quit (GtkWidget *widget, GdkEvent  *event, gpointer data);
-
-/* darkice not found function */
-void darkice_not_found();
-
-/* callback function that is called when Detail button is clicked */
-void dark_detail (GtkWidget *widget, gpointer data);
+void dark_start(GtkWidget *widget, gpointer data);
+void dark_stop(GtkWidget *widget, gpointer data);
+void dark_detail(GtkWidget *widget, gpointer data);
+void dark_error(const char *message);
+void dark_quit(GtkWidget *widget, gpointer data);
+void dark_detach(GtkWidget *widget, gpointer data);
+gboolean main_quit(GtkWidget *widget, GdkEvent *event, gpointer data);
 
 #endif

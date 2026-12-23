@@ -11,6 +11,7 @@ msgstr ""
 "PO-Revision-Date: 2005-11-03 22:42+0000\n"
 "Last-Translator: Rafael Diniz <rafael@riseup.net>\n"
 "Language-Team: Rafael Diniz <rafael@riseup.net>\n"
+"Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -385,3 +386,82 @@ msgstr ""
 "usar um dispositivo ALSA, usar hw:_,_ (ex: hw:0,0), e para criar uma porta de entrada desconectada no jack, "
 "usar 'jack', ou use 'jack_auto' para automaticamente fazer o jack conectar ao primeiro dispositivo fonte. "
 "(Se voce escolheu o jack, lembre-se de utilizar a mesma taxa de amostragem utilizada pelo jack!"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Save"
+msgstr "Salvar"
+
+msgid "Select a local file."
+msgstr "Selecione um arquivo local."
+
+msgid "Recording filename"
+msgstr "Nome do arquivo de gravação"
+
+msgid "Optional"
+msgstr "Opcional"
+
+msgid "Choose xaac for xHE-AAC with FDK 3. Use Constant bitrate and 16-bit input."
+msgstr "Selecione xaac para xHE-AAC com FDK 3. Use taxa de bits constante e entrada de 16 bits."
+
+msgid "DarkIce selects the format for this server."
+msgstr "O DarkIce seleciona o formato para este servidor."
+
+msgid "DarkIce is missing from PATH. Install it before starting a stream."
+msgstr "O DarkIce não está no PATH. Instale-o antes de iniciar a transmissão."
+
+msgid "Verbosity must be between 0 and 10."
+msgstr "O nível de detalhes deve estar entre 0 e 10."
+
+msgid "Stopping DarkIce…"
+msgstr "Parando o DarkIce…"
+
+msgid "Stop DarkIce before quitting?"
+msgstr "Parar o DarkIce antes de sair?"
+
+msgid "Keep streaming"
+msgstr "Continuar transmitindo"
+
+msgid "The configuration must be UTF-8 text."
+msgstr "A configuração deve ser um texto em UTF-8."
+
+msgid "Invalid DarkSnow configuration."
+msgstr "Configuração inválida do DarkSnow."
+
+msgid "Incomplete DarkSnow configuration."
+msgstr "Configuração incompleta do DarkSnow."
+
+msgid "Each field must fit on one line."
+msgstr "Cada campo deve ocupar uma única linha."
+
+msgid "Choose a streaming destination."
+msgstr "Escolha o destino da transmissão."
+
+msgid "Choose a bitrate mode."
+msgstr "Escolha o modo de taxa de bits."
+
+msgid "xHE-AAC requires Constant bitrate."
+msgstr "O xHE-AAC requer taxa de bits constante."
+
+msgid "Choose mono or stereo."
+msgstr "Escolha mono ou estéreo."
+
+msgid "Choose a local file for recording."
+msgstr "Escolha um arquivo local para gravar."
+
+msgid "Enter the server, port and mount point."
+msgstr "Informe o servidor, a porta e o ponto de montagem."
+
+#, c-format
+msgid "DarkIce configuration line too long for %.*s."
+msgstr "Linha de configuração do DarkIce muito longa para %.*s."
+
+msgid "Stream live audio or record to a file with DarkIce."
+msgstr "Transmita áudio ao vivo ou grave em arquivo com o DarkIce."
+
+msgid "DarkSnow on GitHub"
+msgstr "DarkSnow no GitHub"

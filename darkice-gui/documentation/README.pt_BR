@@ -1,4 +1,4 @@
-# darksnow - uma interface grafica em gtk2 para o darkice
+# darksnow - uma interface grafica em GTK 3 para o darkice
 # Copyright (C) 2004  Rafael Diniz
 # 
 # This program is free software; you can redistribute it and/or
@@ -19,13 +19,12 @@ Este eh o darksnow, uma interface grafica para o darkice (darkice.sf.net) desenv
 
 Pre-requisitos:
 - darkice 0.14 (darkice 0.15 para suporte ao jack),
-- gtk2,
-- killall, (mata processos por nome),
+- GTK 3,
 - linux 2.4 ou superior e provavelmente qualquer sistema BSD recente (incluindo OpenBSD, NetBSD, FreeBSD,
 Solaris e MacOS X).
 
 Para compilar o programa, digite:
-$ ./configure --prefix=/usr
+$ ./autogen.sh --prefix=/usr
 $ make
 e para instalar, como root:
 # make install

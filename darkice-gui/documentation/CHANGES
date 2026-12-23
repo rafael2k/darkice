@@ -1,3 +1,8 @@
+Unreleased
+  Launch DarkIce directly and monitor its output without blocking GTK (#170).
+  Stop only the process started by this window and support leaving it running.
+  Restore the last profile and support local recording and xHE-AAC.
+  Add headless GTK tests and install the desktop entry and translation.
 0.7.1
   Added pulseaudio support.
   Small fixes.

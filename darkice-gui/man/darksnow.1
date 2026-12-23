@@ -7,8 +7,20 @@ darksnow \- A simple frontend to DarkIce
 
 
 .SH DESCRIPTION
-\fBDarkSnow\fP is a graphical interface written in GTK+2 for the
-darkice live streamer.
+\fBDarkSnow\fP is a graphical interface written in GTK 3 for the
+DarkIce live streamer. Run it as the same user as your audio session.
+Select the server and audio settings, then click Start Streaming.
+Show Details displays output from DarkIce.
+.PP
+Stop Streaming stops the process started by this window. When quitting,
+choose Keep streaming to leave that process running.
+.SH FILES
+.TP
+.I ~/.darksnow/darksnow.cfg
+Last DarkSnow profile, restored at startup.
+.TP
+.I ~/.darksnow/darkice.cfg
+Generated DarkIce configuration. Both files may contain a plain text password.
 
 .SH SEE ALSO
 .BR darkice (1)
@@ -58,5 +70,5 @@ USA.
 .SH AVAILABILITY
 
 The most recent version of \fIDarkSnow\fR can be obtained from its
-homepage at \fIhttp://darksnow.radiolivre.org\fR.
+repository at \fIhttps://github.com/rafael2k/darkice\fR.
 
