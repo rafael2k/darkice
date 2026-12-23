@@ -301,7 +301,8 @@ For 'aac' (FAAC) and 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v1
 with spectral band replication or 'no' to select AAC-LC.
 FAAC defaults to AAC-LC and requires version 2.0 or newer with SBR
 support for HE-AAC. FDK-AAC defaults to HE-AAC below 64 kbit/s
-and AAC-LC otherwise. Omit this option for 'xaac'.
+and AAC-LC otherwise. With an LC-only FDK build, automatic selection
+uses AAC-LC and explicit HE-AAC requests fail. Omit this option for 'xaac'.
 .TP
 .I ps
 For 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v2 with parametric
@@ -512,7 +513,8 @@ For 'aac' (FAAC) and 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v1
 with spectral band replication or 'no' to select AAC-LC.
 FAAC defaults to AAC-LC and requires version 2.0 or newer with SBR
 support for HE-AAC. FDK-AAC defaults to HE-AAC below 64 kbit/s
-and AAC-LC otherwise. Omit this option for 'xaac'.
+and AAC-LC otherwise. With an LC-only FDK build, automatic selection
+uses AAC-LC and explicit HE-AAC requests fail. Omit this option for 'xaac'.
 .TP
 .I ps
 For 'aacp' (FDK-AAC), set 'yes' to select HE-AAC v2 with parametric

@@ -92,15 +92,22 @@ aacPlusEncoder :: open ( void )
     maxOutputBytes = 20480;
 
     const bool useSbr = sbr == sbrOn || (sbr == sbrDefault && bitrate < 64000);
-    const int aot = sbr == sbrWithPs ? AOT_PS : (useSbr ? AOT_SBR : AOT_AAC_LC);
+    int aot = sbr == sbrWithPs ? AOT_PS : (useSbr ? AOT_SBR : AOT_AAC_LC);
+    AACENC_ERROR status = aacEncoder_SetParam(encoderHandle, AACENC_AOT, aot);
+    // Some distributions ship FDK with only the AAC-LC profile.
+    if (status != AACENC_OK && aot == AOT_SBR && sbr == sbrDefault) {
+        reportEvent(1, "FDK-AAC lacks SBR, falling back to AAC-LC");
+        aot = AOT_AAC_LC;
+        status = aacEncoder_SetParam(encoderHandle, AACENC_AOT, aot);
+    }
+    if (status != AACENC_OK) {
+        throw Exception(__FILE__, __LINE__,
+                        aot == AOT_PS ? "FDK-AAC does not support PS" :
+                        aot == AOT_SBR ? "FDK-AAC does not support SBR" :
+                        "FDK-AAC cannot select AAC-LC", status);
+    }
     reportEvent(1, aot == AOT_PS ? "HE-AAC v2 (SBR + PS)" :
-                   useSbr ? "HE-AAC (SBR)" : "AAC-LC");
-
-    if (aacEncoder_SetParam(encoderHandle, AACENC_AOT, aot) != AACENC_OK) {
-        throw Exception( __FILE__, __LINE__,
-                         "fdk-aac Unable to set the AOT");
-		return 1;
-	}
+                   aot == AOT_SBR ? "HE-AAC (SBR)" : "AAC-LC");
 
     if (aacEncoder_SetParam(encoderHandle, AACENC_SAMPLERATE, getOutSampleRate()) != AACENC_OK) {
         throw Exception( __FILE__, __LINE__,

@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as tmp:
     build = Path("config.h").read_text()
     cfg = root / "darkice.cfg"
 
-    def run(fmt, channels, bitrate, extra="", error=None):
+    def run(fmt, channels, bitrate, extra="", error=None, allow_fallback=False):
         mode = "abr" if fmt == "aac" else "cbr"
         path = root / ("test.loas" if fmt in ("xaac", "xheaac") else "test.aac")
         cfg.write_text(f"""[general]
@@ -89,6 +89,10 @@ fileName = {path}
             assert result.returncode == 1 and error in result.stdout, result.stdout
         else:
             assert result.returncode == 0, result.stdout
+        if "falling back to AAC-LC" in result.stdout:
+            assert allow_fallback and not os.environ.get("TEST_FULL_FDK"), result.stdout
+            assert (path.read_bytes()[2] >> 2) & 15 == 3  # 48 kHz AAC-LC
+            return None
         return path
 
     for channels, fmt in [(1, "xheaac"), (2, "xaac")]:
@@ -117,35 +121,40 @@ fileName = {path}
         return path
 
     if "#define HAVE_FDKAAC_LIB 1" in build:
-        check_adts("aacp", 32, "", 6)
+        full_fdk = run("aacp", 2, 32, allow_fallback=True) is not None
         check_adts("aacp", 32, "sbr = no", 3)
-        check_adts("aacp", 64, "sbr = yes", 6)
         run("aacp", 2, 32, "sbr = invalid", "sbr must be yes or no")
         run("aacp", 2, 24, "ps = invalid", "ps must be yes or no")
         run("aacp", 1, 24, "ps = yes", "requires stereo")
         run("aacp", 2, 24, "ps = yes\nsbr = no", "requires SBR")
-        check_adts("aacp", 24, "ps = no", 6)
-        check_adts("aacp", 24, "ps = yes\nsbr = yes", 6, core_channels=1)
         run("aacp", 2, 24, "ps = yes\nchannel = 1", "requires stereo")
-        # Alternate hard-panned tones. PS carries a mono AAC core in ADTS.
-        for i in range(len(pcm) // 2):
-            silent_channel = 1 if i < 96000 else 0
-            pcm[2 * i + silent_channel] = 0
-        (root / "tone.raw").write_bytes(pcm.tobytes())
-        path = check_adts("aacp", 24, "ps = yes", 6, core_channels=1)
-        decoder = os.environ.get("FDK_AAC_DEC")
-        if decoder:
-            wav = root / "ps.wav"
-            subprocess.run([decoder, path, wav], check=True, timeout=15)
-            with wave.open(str(wav)) as audio:
-                assert audio.getnchannels() == 2 and audio.getframerate() == 48000
-                for active in (0, 1):
-                    audio.setpos(24000 + active * 96000)
-                    samples = array.array("h", audio.readframes(48000))
-                    if sys.byteorder != "little":
-                        samples.byteswap()
-                    power = [sum(x*x for x in samples[c::2]) for c in (0, 1)]
-                    assert power[active] > 100 * power[1 - active], power
+        if not full_fdk:
+            run("aacp", 2, 64, "sbr = yes", "does not support SBR")
+            run("aacp", 2, 24, "ps = yes", "does not support PS")
+        else:
+            check_adts("aacp", 32, "", 6)
+            check_adts("aacp", 64, "sbr = yes", 6)
+            check_adts("aacp", 24, "ps = no", 6)
+            check_adts("aacp", 24, "ps = yes\nsbr = yes", 6, core_channels=1)
+            # Alternate hard-panned tones. PS carries a mono AAC core in ADTS.
+            for i in range(len(pcm) // 2):
+                silent_channel = 1 if i < 96000 else 0
+                pcm[2 * i + silent_channel] = 0
+            (root / "tone.raw").write_bytes(pcm.tobytes())
+            path = check_adts("aacp", 24, "ps = yes", 6, core_channels=1)
+            decoder = os.environ.get("FDK_AAC_DEC")
+            if decoder:
+                wav = root / "ps.wav"
+                subprocess.run([decoder, path, wav], check=True, timeout=15)
+                with wave.open(str(wav)) as audio:
+                    assert audio.getnchannels() == 2 and audio.getframerate() == 48000
+                    for active in (0, 1):
+                        audio.setpos(24000 + active * 96000)
+                        samples = array.array("h", audio.readframes(48000))
+                        if sys.byteorder != "little":
+                            samples.byteswap()
+                        power = [sum(x*x for x in samples[c::2]) for c in (0, 1)]
+                        assert power[active] > 100 * power[1 - active], power
     if "#define HAVE_FAAC_LIB 1" in build:
         run("aac", 2, 32, "ps = yes", "requires format = aacp")
         check_adts("aac", 32, "", 3)
