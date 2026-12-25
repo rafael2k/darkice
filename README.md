@@ -110,7 +110,22 @@ For **xHE-AAC**, build with `--with-fdk-xhe-aac` and try `format = xaac`, `bitra
 
 ## DarkSnow
 
-DarkSnow starts DarkIce, shows its log and lets you save station profiles. To try both programs from the checkout, run these commands from the repository root after building DarkIce.
+DarkSnow starts DarkIce, shows its log and lets you save station profiles.
+
+### Try a CI package
+
+Open a successful [DarkSnow workflow run](https://github.com/rafael2k/darkice/actions/workflows/darkice-gui.yml) for a commit you trust. Under **Artifacts**, download the package matching your distribution (Debian 13 or Ubuntu 24.04) and architecture (`dpkg --print-architecture`). Extract the ZIP into an empty directory and run
+
+```sh
+sha256sum --check SHA256SUMS
+sudo apt install ./darksnow_*.deb
+```
+
+These are development builds. APT installs the distribution's DarkIce package if needed. Features such as TLS and 24-bit capture require a recent DarkIce executable on your `PATH`. The **darksnow-source** artifact contains the tested source tarball and its checksum.
+
+### Build DarkSnow from Git
+
+To try both programs from the checkout, run these commands from the repository root after building DarkIce.
 
 ```sh
 sudo apt install libgtk-3-dev gettext

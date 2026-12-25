@@ -1,16 +1,22 @@
 Source: darksnow
 Section: sound
 Priority: optional
-Maintainer: Rodrigo Belem <rclbelem@gmail.com>
-Build-Depends: cdbs (>= 0.4.23-1.1), debhelper (>= 4.1.0), patchutils (>= 0.2.25), libgtk2.0-dev
-Standards-Version: 3.6.2
+Maintainer: Rafael Diniz <rafael@riseup.net>
+Build-Depends: debhelper-compat (= 13),
+               gettext,
+               libglib2.0-dev-bin,
+               libgtk-3-dev,
+               pkg-config,
+               xauth <!nocheck>,
+               xvfb <!nocheck>
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/rafael2k/darkice
 
 Package: darksnow
 Architecture: any
-Depends: ${shlibs:Depends}, darkice
-Description: simple graphical user interface to darkice
- DarkSnow is a graphical interface written in GTK+2 for the darkice
- live streamer.
- .
- Homepage: http://darksnow.radiolivre.org/
-
+Depends: darkice, ${shlibs:Depends}, ${misc:Depends}
+Description: GTK 3 desktop interface for the DarkIce audio streamer
+ DarkSnow configures audio capture, recording and streaming with DarkIce.
+ It can save station profiles, start and stop a stream and display the
+ encoder log. Available formats depend on the installed DarkIce build.
