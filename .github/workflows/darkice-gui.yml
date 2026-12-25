@@ -85,12 +85,14 @@ jobs:
         dpkg-buildpackage -us -uc -b
     - name: Install and launch the packaged application
       run: |
+        # Minimal container images can exclude manuals and locales at install time.
+        dpkg-deb --extract darksnow_*.deb unpacked
+        gzip -t unpacked/usr/share/man/man1/darksnow.1.gz
+        test -s unpacked/usr/share/locale/pt_BR/LC_MESSAGES/darksnow.mo
         apt-get install -y --no-install-recommends ./darksnow_*.deb
         command -v darkice
         desktop-file-validate /usr/share/applications/darksnow.desktop
-        gzip -t /usr/share/man/man1/darksnow.1.gz
         test -s /usr/share/icons/hicolor/32x32/apps/darksnow.png
-        test -s /usr/share/locale/pt_BR/LC_MESSAGES/darksnow.mo
         xvfb-run -a sh -ec '
           /usr/bin/darksnow &
           pid=$!
