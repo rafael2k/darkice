@@ -13,7 +13,9 @@ Under Server Options, choose File and use Local Dump File to select
 a new recording path. An existing file may be overwritten.
 Under Audio Options, try default for ALSA, 48000 Hz, 16 bits, stereo,
 ogg/opus, Constant and 96 kb/s. Click Start Streaming to record and
-Stop Streaming to finish.
+Stop Streaming to finish. With DarkIce 1.8 or later, wait for the status
+to change to Stopped before opening the recording. This gives DarkIce
+time to write the final audio packets.
 .SH STREAMING
 Choose Icecast 2 and enter the server name, source port, source password
 and mount point. For Icecast 2 (TLS), use the hostname on the certificate

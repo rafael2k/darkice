@@ -24,8 +24,7 @@ de áudio. Os dispositivos e codificadores disponíveis dependem das
 bibliotecas usadas na compilação do DarkIce.
 
 As opções Icecast 2 (TLS), entrada de 24 bits e gravação em Ogg FLAC
-exigem as versões de desenvolvimento posteriores ao DarkSnow 0.8.0 e
-ao DarkIce 1.7.
+exigem DarkSnow 0.8.1 e DarkIce 1.8 ou versões posteriores.
 
 Compilação e instalação
 -----------------------
@@ -101,7 +100,9 @@ montagem radio.loas. Use um reprodutor compatível com USAC em LOAS/LATM.
 Por padrão, se a conexão cair, o DarkIce tenta se reconectar. Se perder
 o dispositivo ALSA, ele tenta reabri-lo pelo nome. Acompanhe as tentativas
 em Mostrar Detalhes. Parar Transmissão encerra apenas o processo iniciado
-pela janela atual. Em Arquivo > Sair, escolha Continuar transmitindo para
+pela janela atual. O DarkIce 1.8 grava os últimos pacotes de áudio antes
+de sair. Aguarde o fim do processo antes de reproduzir a gravação.
+Em Arquivo > Sair, escolha Continuar transmitindo para
 manter o processo em execução. Uma nova janela não controla esse processo.
 
 Perfis e configurações avançadas

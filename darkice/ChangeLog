@@ -1,4 +1,7 @@
-Unreleased
+DarkIce 1.8 (unreleased)
+    o Finish buffered audio and write stream trailers on SIGINT and SIGTERM.
+      Honor stop requests while retrying an ALSA input or network output.
+    o Use 64-bit byte counts for long recordings and transfer reports.
     o Reopen a disconnected ALSA device when reconnect is enabled (#217).
     o Preserve native S24_LE and S24_3LE input in the Vorbis and FLAC
       encoding paths. Add Ogg FLAC file recording (#220, #221).

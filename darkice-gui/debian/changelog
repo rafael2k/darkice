@@ -1,4 +1,4 @@
-darksnow (0.8.0-1) UNRELEASED; urgency=medium
+darksnow (0.8.1-1) UNRELEASED; urgency=medium
 
   * Build the GTK 3 application with debhelper compatibility level 13.
   * Run the GUI tests under Xvfb and use the upstream staged installation.

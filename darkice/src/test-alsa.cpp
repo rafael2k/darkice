@@ -1,14 +1,19 @@
 // Simulate a USB device disappearing during an active capture session.
 #include "AlsaDspSource.h"
+#include "Util.h"
 #include <cerrno>
 #include <cstring>
 
 class Unplugged : public AlsaDspSource {
 public:
     unsigned int attempts = 0;
+    bool stopOnRetry = false;
     Unplugged() : AlsaDspSource("null", 48000, 24, 2) {}
     bool open() override {
-        if (++attempts == 2) return false; // still unplugged on first retry
+        if (++attempts == 2) {
+            if (stopOnRetry) Util::requestStop();
+            return false; // still unplugged on first retry
+        }
         return AlsaDspSource::open();
     }
     snd_pcm_sframes_t readFrames(void *data, snd_pcm_uframes_t frames) override {
@@ -30,8 +35,15 @@ int main() {
     if (!failFast.open()) return 1;
     try {
         failFast.read(data, sizeof(data));
+        return 1;
     } catch (const Exception &) {
-        return failFast.attempts == 1 && !failFast.isOpen() ? 0 : 1;
+        if (failFast.attempts != 1 || failFast.isOpen()) return 1;
     }
-    return 1;
+
+    Unplugged stopping;
+    stopping.stopOnRetry = true;
+    stopping.configureInput("S24_LE", true);
+    if (!stopping.open() || stopping.read(data, sizeof(data)) != 0 ||
+        stopping.attempts != 2 || stopping.isOpen()) return 1;
+    return 0;
 }

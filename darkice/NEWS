@@ -1,4 +1,8 @@
-Unreleased
+DarkIce 1.8 (unreleased)
+
+    Ctrl+C and SIGTERM now let encoders finish their last packets. This
+    also applies to Stop Streaming in DarkSnow. Long recordings use
+    64-bit transfer counts, including on 32-bit systems.
 
     Icecast 2 can verify TLS source connections. DarkIce can reopen a
     disconnected ALSA input and retry failed streams independently.

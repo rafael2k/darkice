@@ -14,10 +14,18 @@ See README for the development libraries.
 Which settings need a newer build?
 -----------------------------------
 
-The 1.7 release supports xHE-AAC. Icecast 2 TLS, 24-bit ALSA capture,
-Ogg FLAC file output and the recovery changes described here are in
-development after 1.7. When using DarkSnow, check which darkice executable
+DarkIce 1.7 introduced xHE-AAC. Use DarkIce 1.8 for Icecast 2 TLS,
+24-bit ALSA capture, Ogg FLAC file output and the recovery changes
+described here. When using DarkSnow, check which darkice executable
 is on PATH. The menu can offer encoders missing from your local build.
+
+How do I stop a continuous recording?
+---------------------------------------
+
+Use Stop Streaming in DarkSnow, press Ctrl+C in the terminal, or send
+SIGTERM to the DarkIce process. DarkIce 1.8 finishes the encoded stream
+before exiting. Wait for the process to exit before opening the file.
+SIGKILL and power loss can still leave an incomplete recording.
 
 How do I check the input before going on air?
 ----------------------------------------------
@@ -27,7 +35,13 @@ darkice -v 3 -c darkice.cfg. This example needs ALSA and Opus. It replaces
 test.opus. Run as the user who owns the audio session. Use arecord -l for
 hardware devices or arecord -L for ALSA names. Check the sample rate and
 channel count. For JACK, match its sample rate and use jack_auto or connect
-the ports manually with jack. For PulseAudio, use device = pulseaudio.
+the ports manually with jack. For a named JACK server, set
+JACK_DEFAULT_SERVER=studio before the darkice command, replacing studio
+with the server name. Set the desired output rate in the output section.
+
+For PulseAudio or the PulseAudio compatibility service on PipeWire, set
+device = pulseaudio. To capture desktop playback, run pactl list short
+sources and set paSourceName to the monitor of the active output.
 
 What does "opening underlying sink error" or "can't open connector" mean?
 ------------------------------------------------------------------------

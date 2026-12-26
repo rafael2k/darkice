@@ -110,6 +110,9 @@ static const char fileid[] = "$Id$";
 
 /* =============================================================  module code */
 
+static_assert(ATOMIC_BOOL_LOCK_FREE == 2, "Signal handling needs lock-free atomics");
+std::atomic<bool> Util::stopping{false};
+
 char
 Util :: base64Table[] = {
     'A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P',

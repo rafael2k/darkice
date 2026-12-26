@@ -39,6 +39,12 @@ darkice \-v 3 \-c darkice.cfg
 The sample records ten seconds of stereo audio from the default ALSA
 device and replaces test.opus. It requires an Opus-enabled build.
 For continuous streaming, edit a private copy and set duration to 0.
+.SH SIGNALS
+.TP
+.B SIGINT, SIGTERM
+Stop capture, drain the encoders and close the outputs. Wait for DarkIce
+to exit before playing or moving a recording. A forced kill can leave
+the last packets unwritten.
 .SH NOTES
 Run as the user who owns the audio session. If real-time scheduling is
 unavailable, set realtime = no in [general]. Restrict access to any

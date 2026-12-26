@@ -36,6 +36,7 @@
 
 /* ============================================================ include files */
 
+#include <cstdint>
 #include "Referable.h"
 #include "Ref.h"
 #include "Reporter.h"
@@ -228,8 +229,8 @@ class Connector : public virtual Referable, public virtual Reporter
          *  @return the number of bytes read from the Source.
          *  @exception Exception
          */
-        virtual unsigned int
-        transfer (  unsigned long       bytes,
+        virtual std::uint64_t
+        transfer (  std::uint64_t       bytes,
                     unsigned int        bufSize,
                     unsigned int        sec,
                     unsigned int        usec )          ;

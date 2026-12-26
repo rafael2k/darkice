@@ -1393,14 +1393,13 @@ DarkIce :: setOriginalScheduling ( void )
 bool
 DarkIce :: encode ( void )                          
 {
-    unsigned int       len;
-    unsigned long      bytes;
+    const std::uint64_t bytes = std::uint64_t(duration) * dsp->getSampleRate()
+                              * dsp->getSampleSize();
+    std::uint64_t len;
 
     if ( !encConnector->open() ) {
         throw Exception( __FILE__, __LINE__, "can't open connector");
     }
-
-    bytes = static_cast<unsigned long>(duration) * dsp->getSampleRate() * dsp->getSampleSize();
 
     try {
         len = encConnector->transfer( bytes, 4096, 1, 0 );

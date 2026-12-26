@@ -6,7 +6,7 @@ executable on your PATH. Run both as the user who owns the audio session.
 The available devices and encoders depend on how DarkIce was built.
 
 Icecast 2 (TLS), the 24-bit input choices and Ogg FLAC file recording
-require the development versions after DarkSnow 0.8.0 and DarkIce 1.7.
+require DarkSnow 0.8.1 and DarkIce 1.8 or later.
 
 Build and run
 -------------
@@ -71,8 +71,10 @@ player that supports USAC in LOAS/LATM.
 
 DarkIce retries a lost ALSA input by name and reconnects a dropped stream
 by default. Check Show Details if audio stops. Stop Streaming stops only
-the process launched by this window. File > Quit lets you keep the stream
-running. A new window cannot control a detached process.
+the process launched by this window. DarkIce 1.8 finishes the last audio
+packets before exiting. Wait for Stopped before playing the recording.
+File > Quit lets you keep the stream running. A new window cannot
+control a detached process.
 
 Profiles and advanced settings
 ------------------------------

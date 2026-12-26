@@ -36,6 +36,7 @@
 
 /* ============================================================ include files */
 
+#include <atomic>
 #include "Exception.h"
 
 
@@ -71,6 +72,7 @@ class Util
          *  Helper table for base64 encoding.
          */
         static char base64Table[];
+        static std::atomic<bool> stopping;
 
     protected:
 
@@ -121,6 +123,15 @@ class Util
 
 
     public:
+        // Signal handlers only set this flag. The capture thread owns shutdown.
+        static void requestStop() noexcept {
+            stopping.store(true, std::memory_order_relaxed);
+        }
+
+        static bool stopRequested() noexcept {
+            return stopping.load(std::memory_order_relaxed);
+        }
+
         /// Sign-extend one packed signed 24-bit little-endian sample.
         static inline int readS24LE(const unsigned char *p)
         {

@@ -183,8 +183,8 @@ MultiThreadedConnector :: open ( void )
 /*------------------------------------------------------------------------------
  *  Transfer some data from the source to the sink
  *----------------------------------------------------------------------------*/
-unsigned int
-MultiThreadedConnector :: transfer ( unsigned long       bytes,
+std::uint64_t
+MultiThreadedConnector :: transfer ( std::uint64_t       bytes,
                                      unsigned int        bufSize,
                                      unsigned int        sec,
                                      unsigned int        usec )
@@ -192,8 +192,8 @@ MultiThreadedConnector :: transfer ( unsigned long       bytes,
 {   
     if (!numSinks || !bufSize) return 0;
     std::vector<unsigned char> buffer(bufSize);
-    unsigned long transferred = 0;
-    while (!bytes || transferred < bytes) {
+    std::uint64_t transferred = 0;
+    while (!Util::stopRequested() && (!bytes || transferred < bytes)) {
         // No worker uses the previous block after the completion barrier.
         // Capture may block, retry a removed device, or throw.
         if (!source->canRead(sec, usec)) break;
@@ -217,7 +217,9 @@ MultiThreadedConnector :: transfer ( unsigned long       bytes,
                 done &= threads[i].isDone;
                 active |= threads[i].accepting;
             }
-            if (done && (active || (bytes && count == bytes - transferred))) break;
+            // Finish the current block before releasing the shared buffer.
+            if (done && (active || Util::stopRequested() ||
+                         (bytes && count == bytes - transferred))) break;
             pthread_cond_wait(&condProduce, &mutexProduce);
         }
         bool failed = !running;
@@ -264,9 +266,13 @@ MultiThreadedConnector :: sinkThread(int ixSink)
             } catch (const Exception &e) {
                 reportEvent(2, "Output cleanup", ixSink, e.getDescription());
             }
-            Util::sleep(1L, 0L);
+            if (!Util::stopRequested()) Util::sleep(1L, 0L);
             pthread_mutex_lock(&mutexProduce);
-            if (!running) break;
+            if (!running || Util::stopRequested()) {
+                // Capture may be waiting here with every output offline.
+                pthread_cond_broadcast(&condProduce);
+                break;
+            }
             pthread_mutex_unlock(&mutexProduce);
             bool opened = false;
             try {

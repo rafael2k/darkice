@@ -85,7 +85,9 @@ bitrate = 96
 
 Run the same command and open `http://127.0.0.1:8000/radio.opus` in an Opus player. This example sends credentials and audio in plain text. For remote streaming, use the TLS settings below with a compatible build. The listener URL may use a different port or hostname. To archive the outgoing stream, add `localDumpFile = archive.opus` to the Icecast section.
 
-### Features in the Git build after 1.7
+### Preparing DarkIce 1.8 and DarkSnow 0.8.1
+
+* **Finishing a recording** — Press Ctrl+C, send `SIGTERM` or click **Stop Streaming** in DarkSnow. Wait for DarkIce to exit so it can write the final audio packets.
 
 * **Icecast 2 over TLS** — Install `libssl-dev` and add `--with-openssl` when building. Set `server = tls://radio.example.org` and use the server’s TLS source port. DarkSnow offers **Icecast 2 (TLS)**. See the [build notes](darkice/README) for private CAs.
 * **24-bit ALSA capture** — Use `bitsPerSample = 24` with `format = vorbis` or `format = flac`. DarkIce detects the ALSA layout. Set `sampleFormat = S24_LE` or `sampleFormat = S24_3LE` to choose it explicitly.

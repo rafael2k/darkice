@@ -11,7 +11,7 @@ DarkIce captures live audio once and encodes it for one or more files,
 Icecast servers or Shoutcast servers. DarkSnow is the optional GTK 3
 interface. Downloads and source are at https://github.com/rafael2k/darkice.
 
-The development sources after 1.7 add Icecast 2 TLS, native 24-bit ALSA
+DarkIce 1.8 adds Icecast 2 TLS, native 24-bit ALSA
 capture, Ogg FLAC file recording and recovery from device and stream loss.
 For a release, use the manual and sample shipped in its own archive.
 
@@ -54,6 +54,10 @@ for the loopback TLS test. Run make distcheck to test a source archive.
 
 First recording
 ---------------
+
+To end a recording early, press Ctrl+C or send SIGTERM. Let DarkIce
+finish writing the last audio packets before opening the file. The
+transfer count in the log measures input bytes, not encoded file size.
 
 From the build directory, run as the user who owns the audio session.
 

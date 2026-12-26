@@ -268,6 +268,9 @@ AlsaDspSource :: read (    void          * buf,
     for (;;) {
         if (padded) capture.resize(frames * getChannel() * 4);
         snd_pcm_sframes_t count = readFrames(padded ? capture.data() : buf, frames);
+        // Some ALSA plugins report a full block even after an interrupted
+        // read. Finish with the last block delivered before the stop request.
+        if (Util::stopRequested()) return 0;
         if (count > 0) {
             // Both ALSA layouts become packed little-endian PCM. Only the
             // unused high byte of S24_LE is discarded.
@@ -300,12 +303,14 @@ AlsaDspSource :: read (    void          * buf,
         reportEvent(1, "ALSA input disconnected, retrying", pcmName);
         do {
             Util::sleep(1L, 0L);
+            if (Util::stopRequested()) return 0;
             try {
                 if (open()) break;
             } catch (const Exception &e) {
                 reportEvent(2, "ALSA reopen failed", e.getDescription());
             }
-        } while (true);
+        } while (!Util::stopRequested());
+        if (Util::stopRequested()) return 0;
         reportEvent(1, "ALSA input restored", pcmName);
     }
 }

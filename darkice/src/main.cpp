@@ -49,6 +49,7 @@
 #error needs signal.h
 #endif
 
+#include <cerrno>
 #include <iostream>
 #include <fstream>
 
@@ -92,6 +93,11 @@ showUsage (     std::ostream  & os );
  *----------------------------------------------------------------------------*/
 static void
 sigusr1Handler(int  value);
+
+static void stopHandler(int)
+{
+    Util::requestStop();
+}
 
 
 /* =============================================================  module code */
@@ -159,6 +165,14 @@ main (
         // Broken pipes must reach the output worker as write errors.
         signal(SIGPIPE, SIG_IGN);
         signal(SIGUSR1, sigusr1Handler);
+
+        // A blocked capture read must be able to return EINTR on shutdown.
+        struct sigaction action = {};
+        action.sa_handler = stopHandler;
+        sigemptyset(&action.sa_mask);
+        if (sigaction(SIGTERM, &action, nullptr) < 0 ||
+            sigaction(SIGINT, &action, nullptr) < 0)
+            throw Exception(__FILE__, __LINE__, "install stop handler", errno);
 
         res = darkice->run();
 

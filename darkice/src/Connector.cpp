@@ -31,6 +31,7 @@
 
 #include "Exception.h"
 #include "Connector.h"
+#include "Util.h"
 
 
 /* ===================================================  local data structures */
@@ -252,14 +253,14 @@ Connector :: open ( void )
 /*------------------------------------------------------------------------------
  *  Transfer some data from the source to the sink
  *----------------------------------------------------------------------------*/
-unsigned int
-Connector :: transfer ( unsigned long       bytes,
+std::uint64_t
+Connector :: transfer ( std::uint64_t       bytes,
                         unsigned int        bufSize,
                         unsigned int        sec,
                         unsigned int        usec )
 {
     unsigned int    u;
-    unsigned long   b;
+    std::uint64_t   b;
 
     if ( numSinks == 0 ) {
         return 0;
@@ -273,11 +274,13 @@ Connector :: transfer ( unsigned long       bytes,
 
     reportEvent( 6, "Connector :: transfer, bytes", bytes);
     
-    for ( b = 0; !bytes || b < bytes; ) {
+    for ( b = 0; !Util::stopRequested() && (!bytes || b < bytes); ) {
         unsigned int    d = 0;
 
         if ( source->canRead( sec, usec) ) {
-            d = source->read( buf, bufSize);
+            unsigned int limit = bufSize;
+            if (bytes && bytes - b < limit) limit = bytes - b;
+            d = source->read( buf, limit);
 
             // check for EOF
             if ( d == 0 ) {

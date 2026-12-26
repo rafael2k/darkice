@@ -241,6 +241,24 @@ with tempfile.TemporaryDirectory() as tmp:
     if '#define HAVE_TWOLAME_LIB 1' in Path('config.h').read_text():
         reconnect('yes', 'mp2')
 
+    # Stop while the only output is offline and capture is waiting for it.
+    with listen() as server:
+        proc, resume = start_interrupted(server, 'yes')
+        try:
+            with accept(server) as conn:
+                login(conn)
+                audio(conn, end=False)
+                conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+            resume.set()
+            with accept(server) as conn:
+                login(conn, 403)
+            proc.terminate()
+            log = proc.communicate(timeout=5)[0]
+            assert proc.returncode == 0 and 'Output failed' in log, log
+        finally:
+            proc.kill()
+            proc.wait()
+
     # A slow reconnect must not block a healthy local recording.
     with listen() as server:
         recording = root / 'local.opus'
