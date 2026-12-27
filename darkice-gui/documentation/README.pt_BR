@@ -1,5 +1,5 @@
-# darksnow - uma interface gráfica em GTK 4 para o darkice
-# Copyright (C) 2004  Rafael Diniz
+# DarkSnow - uma interface gráfica em GTK 4 para o DarkIce
+# Copyright (C) 2004-2027 Rafael Diniz
 # 
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -12,11 +12,13 @@
 # GNU General Public License for more details.
 # 
 # You should have received a copy of the GNU General Public License
-# along with this program; if not, write to the Free Software
-# Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 DarkSnow
 ========
+
+Projeto e documentação
+https://github.com/rafael2k/darkice#darksnow
 
 O DarkSnow é uma interface gráfica em GTK 4 para o DarkIce. Ele executa
 o programa darkice encontrado no PATH. Use a mesma conta da sua sessão
@@ -120,6 +122,8 @@ várias saídas ou desativar a reconexão (reconnect = no), copie o arquivo
 gerado para outro arquivo privado, edite a cópia e execute darkice -c
 com o caminho dela. O DarkSnow recria seu próprio arquivo. Consulte
 darkice.cfg(5) para conhecer todas as opções.
+
+Baixe as versões publicadas em https://github.com/rafael2k/darkice/releases
 
 Relate problemas em https://github.com/rafael2k/darkice/issues. Informe
 as versões e as mensagens de erro. Remova as senhas antes de publicar.

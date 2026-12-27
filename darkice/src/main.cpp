@@ -26,8 +26,7 @@
     GNU General Public License for more details.
    
     You should have received a copy of the GNU General Public License
-    along with this program; if not, write to the Free Software
-    Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+    along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 ------------------------------------------------------------------------------*/
 
@@ -115,15 +114,15 @@ main (
     std::cout << "DarkIce " << VERSION
          << " live audio streamer, https://github.com/rafael2k/darkice"
          << std::endl
-         << "Copyright (c) 2000-2007, Tyrell Hungary, http://tyrell.hu/"
+         << "Copyright (c) 2000-2007, Tyrell Hungary"
          << std::endl
-         << "Copyright (c) 2008-2013, Akos Maroy and Rafael Diniz"
+         << "Copyright (c) 2008-2013, Ákos Maróy and Rafael Diniz"
          << std::endl
-         << "Copyright (c) 2014-2026, Rafael Diniz and others"
+         << "Copyright (c) 2014-2027, Rafael Diniz and others"
          << std::endl
          << "This is free software, and you are welcome to redistribute it "
          << std::endl
-	 << "under the terms of The GNU General Public License version 3 or"
+	 << "under the terms of the GNU General Public License version 3 or"
          << std::endl
 	 << "any later version."
          << std::endl << std::endl;

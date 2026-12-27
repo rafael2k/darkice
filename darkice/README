@@ -1,15 +1,16 @@
-DarkIce live audio streamer, http://www.darkice.org/
-Copyright (c) 2000-2007, Tyrell Hungary, http://tyrell.hu/
+DarkIce live audio streamer, https://github.com/rafael2k/darkice
+Copyright (c) 2000-2007, Tyrell Hungary
 Copyright (c) 2008, Ákos Maróy, akos@maroy.hu
-Copyright (c) 2009, Rafael Diniz, rafael@riseup.net
+Copyright (c) 2009-2027, Rafael Diniz, rafael@riseup.net
 
 
 Getting started
 ---------------
 
 DarkIce captures live audio once and encodes it for one or more files,
-Icecast servers or Shoutcast servers. DarkSnow is the optional GTK 3
-interface. Downloads and source are at https://github.com/rafael2k/darkice.
+Icecast servers or Shoutcast servers. DarkSnow is the optional GTK interface.
+See https://github.com/rafael2k/darkice#darksnow for build instructions.
+Download releases at https://github.com/rafael2k/darkice/releases.
 
 DarkIce 1.8 adds Icecast 2 TLS, native 24-bit ALSA
 capture, Ogg FLAC file recording and recovery from device and stream loss.

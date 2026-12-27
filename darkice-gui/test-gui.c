@@ -54,7 +54,13 @@ static gboolean exercise(gpointer unused) {
   for (guint i = 0; i < g_list_model_get_n_items(windows); i++) {
     g_autoptr(GtkWindow) dialog = g_list_model_get_item(windows, i);
     if (!GTK_IS_ABOUT_DIALOG(dialog)) continue;
-    g_assert_true(GDK_IS_TEXTURE(gtk_about_dialog_get_logo(GTK_ABOUT_DIALOG(dialog))));
+    GtkAboutDialog *about = GTK_ABOUT_DIALOG(dialog);
+    g_assert_true(GDK_IS_TEXTURE(gtk_about_dialog_get_logo(about)));
+    g_assert_cmpstr(gtk_about_dialog_get_version(about), ==, VERSION);
+    g_assert_cmpstr(gtk_about_dialog_get_copyright(about), ==, "Copyright © 2004–2027 Rafael Diniz");
+    g_assert_cmpstr(gtk_about_dialog_get_website(about), ==,
+                    "https://github.com/rafael2k/darkice#darksnow");
+    g_assert_cmpint(gtk_about_dialog_get_license_type(about), ==, GTK_LICENSE_GPL_2_0);
     gtk_window_close(dialog);
     found = TRUE;
     break;
@@ -139,6 +145,16 @@ static gboolean exercise(gpointer unused) {
   g_assert_nonnull(strstr(cfg, "[icecast-0]\n"));
   g_assert_nonnull(strstr(cfg, "format = mp3\n"));
 
+  /* Profiles may have been saved with either Portuguese spelling. */
+  const char *modes[] = {"Media", "Média", "Variavel", "Variável"};
+  for (guint i = 0; i < G_N_ELEMENTS(modes); i++) {
+    set(combo_bitratemode, modes[i]);
+    g_assert_true(darkice_config_store(&error));
+    g_clear_pointer(&cfg, g_free);
+    g_assert_true(g_file_get_contents(darkice_cfg, &cfg, NULL, NULL));
+    g_assert_nonnull(strstr(cfg, i < 2 ? "bitrateMode = abr\n" : "bitrateMode = vbr\n"));
+  }
+  set(combo_bitratemode, "Constant");
   set(combo_format, "xaac");
   preset(combo_icecast, "File");
   g_assert_false(gtk_widget_get_sensitive(entry_server));

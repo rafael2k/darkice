@@ -1,19 +1,18 @@
-/* Darksnow - A GUI for darkice
- * Copyright (C) 2004-2005 Rafael Diniz <rafael@riseup.net>
+/* DarkSnow - A GUI for DarkIce
+ * Copyright (C) 2004-2027 Rafael Diniz <rafael@riseup.net>
  *
  * This source code is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Public License as published 
+ * modify it under the terms of the GNU General Public License as published
  * by the Free Software Foundation; either version 2 of the License,
  * or (at your option) any later version.
  *
  * This source code is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * Please refer to the GNU Public License for more details.
+ * Please refer to the GNU General Public License for more details.
  *
- * You should have received a copy of the GNU Public License along with
- * this source code; if not, write to:
- * Free Software Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
  *
  */
 
@@ -119,9 +118,9 @@ static const char *bitrate_mode(void) {
   if (!strcmp(mode, "Constant") || !strcmp(mode, gettext("Constant")) ||
       !strcmp(mode, "Constante") || !strcmp(mode, "cbr")) return "cbr";
   if (!strcmp(mode, "Average") || !strcmp(mode, gettext("Average")) ||
-      !strcmp(mode, "Media") || !strcmp(mode, "abr")) return "abr";
+      !strcmp(mode, "Media") || !strcmp(mode, "Média") || !strcmp(mode, "abr")) return "abr";
   if (!strcmp(mode, "Variable") || !strcmp(mode, gettext("Variable")) ||
-      !strcmp(mode, "Variavel") || !strcmp(mode, "vbr")) return "vbr";
+      !strcmp(mode, "Variavel") || !strcmp(mode, "Variável") || !strcmp(mode, "vbr")) return "vbr";
   return NULL;
 }
 

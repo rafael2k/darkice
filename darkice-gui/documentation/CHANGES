@@ -1,4 +1,5 @@
 0.9.0 (unreleased)
+  Update the About dialog, credits, project links and Portuguese translation.
   Port DarkSnow to GTK 4.10 or later. Existing station profiles still work.
   Keep presets editable and handle file selection and quit prompts asynchronously.
 

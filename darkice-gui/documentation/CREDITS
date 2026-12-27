@@ -1,4 +1,8 @@
-Thanks to:
-- rhatto: bug feedback and package creation,
-- Eddy parris (http://www.communecation.net/): icon creation.
-- Rodrigo Belem: for the darksnow debianization
+DarkSnow
+========
+
+Copyright (C) 2004-2027 Rafael Diniz <rafael@riseup.net>
+https://github.com/rafael2k/darkice#darksnow
+
+Thanks to Eddy Parris for the icon, Rodrigo Belem for the original
+Debian packaging and manual page, and rhatto for bug reports and packaging.

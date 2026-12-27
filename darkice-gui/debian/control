@@ -11,7 +11,9 @@ Build-Depends: debhelper-compat (= 13),
                xvfb <!nocheck>
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
-Homepage: https://github.com/rafael2k/darkice
+Homepage: https://github.com/rafael2k/darkice#darksnow
+Vcs-Git: https://github.com/rafael2k/darkice.git
+Vcs-Browser: https://github.com/rafael2k/darkice/tree/master/darkice-gui
 
 Package: darksnow
 Architecture: any

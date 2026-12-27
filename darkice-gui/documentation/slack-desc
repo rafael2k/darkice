@@ -14,6 +14,6 @@ darksnow:
 darksnow: Requires DarkIce on PATH. Codec support depends on the
 darksnow: installed DarkIce build.
 darksnow:
-darksnow: https://github.com/rafael2k/darkice
+darksnow: https://github.com/rafael2k/darkice#darksnow
 darksnow:
 darksnow:

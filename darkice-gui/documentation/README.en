@@ -1,5 +1,5 @@
-# darksnow - a GTK 4 interface for darkice
-# Copyright (C) 2004  Rafael Diniz
+# DarkSnow - a GTK 4 interface for DarkIce
+# Copyright (C) 2004-2027 Rafael Diniz
 # 
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -12,11 +12,12 @@
 # GNU General Public License for more details.
 # 
 # You should have received a copy of the GNU General Public License
-# along with this program; if not, write to the Free Software
-# Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 DarkSnow
 ========
+
+https://github.com/rafael2k/darkice#darksnow
 
 DarkSnow is a GTK 4 desktop interface for DarkIce. It starts the darkice
 executable on your PATH. Run both as the user who owns the audio session.
@@ -106,6 +107,8 @@ For a private CA (tlsCaFile), multiple outputs or reconnect = no, copy
 the generated DarkIce configuration to a separate private file, edit it
 and run darkice -c with that path. DarkSnow regenerates its own copy.
 See darkice.cfg(5) for details.
+
+Download releases at https://github.com/rafael2k/darkice/releases
 
 Report problems at https://github.com/rafael2k/darkice/issues with the
 versions and logs. Remove credentials before posting.

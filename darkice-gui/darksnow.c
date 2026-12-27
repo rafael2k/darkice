@@ -1,19 +1,18 @@
-/* Darksnow - A GUI for darkice
- * Copyright (C) 2004-2005 Rafael Diniz <rafael@riseup.net>
+/* DarkSnow - A GUI for DarkIce
+ * Copyright (C) 2004-2027 Rafael Diniz <rafael@riseup.net>
  *
  * This source code is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Public License as published 
+ * modify it under the terms of the GNU General Public License as published
  * by the Free Software Foundation; either version 2 of the License,
  * or (at your option) any later version.
  *
  * This source code is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * Please refer to the GNU Public License for more details.
+ * Please refer to the GNU General Public License for more details.
  *
- * You should have received a copy of the GNU Public License along with
- * this source code; if not, write to:
- * Free Software Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
  *
  */
 
@@ -116,9 +115,10 @@ static void about(GSimpleAction *action, GVariant *parameter, gpointer data) {
   gtk_show_about_dialog(GTK_WINDOW(window),
       "program-name", "DarkSnow",
       "version", VERSION,
+      "copyright", "Copyright © 2004–2027 Rafael Diniz",
       "logo", icon,
       "comments", gettext("Stream live audio or record to a file with DarkIce."),
-      "website", "https://github.com/rafael2k/darkice/tree/master/darkice-gui",
+      "website", "https://github.com/rafael2k/darkice#darksnow",
       "website-label", gettext("DarkSnow on GitHub"),
       "license-type", GTK_LICENSE_GPL_2_0,
       "authors", authors,
@@ -139,7 +139,7 @@ static GtkWidget *menu_bar(void) {
   g_autoptr(GMenu) help = g_menu_new();
   g_menu_append(file, gettext("Open Configuration"), "win.profile(false)");
   g_menu_append(file, gettext("Save Configuration"), "win.profile(true)");
-  g_menu_append(file, gettext("Quit and don't stop darkice"), "win.detach");
+  g_menu_append(file, gettext("Quit and keep DarkIce running"), "win.detach");
   g_menu_append(file, gettext("Quit"), "win.quit");
   g_menu_append(help, gettext("About"), "win.about");
   g_menu_append_submenu(bar, gettext("File"), G_MENU_MODEL(file));
