@@ -34,8 +34,9 @@ Use the supplied darkice.cfg in a writable directory and run
 darkice -v 3 -c darkice.cfg. This example needs ALSA and Opus. It replaces
 test.opus. Run as the user who owns the audio session. Use arecord -l for
 hardware devices or arecord -L for ALSA names. Check the sample rate and
-channel count. For JACK, match its sample rate and use jack_auto or connect
-the ports manually with jack. For a named JACK server, set
+channel count. For JACK, match its sample rate. Use device = jack_auto
+when audio output ports are already available. If your sources start later,
+use device = jack and connect the ports manually. For a named server, set
 JACK_DEFAULT_SERVER=studio before the darkice command, replacing studio
 with the server name. Set the desired output rate in the output section.
 

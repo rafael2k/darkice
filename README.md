@@ -9,7 +9,7 @@
 
 ## Download and build
 
-[DarkIce 1.7](https://github.com/rafael2k/darkice/releases/download/v1.7/darkice-1.7.tar.gz) · [DarkSnow 0.8.0](https://github.com/rafael2k/darkice/releases/download/v1.7/darksnow-0.8.0.tar.gz) · [SHA-256 checksums](https://github.com/rafael2k/darkice/releases/download/v1.7/SHA256SUMS) · [Release notes](https://github.com/rafael2k/darkice/releases/tag/v1.7)
+[DarkIce 1.8](https://github.com/rafael2k/darkice/releases/download/v1.8/darkice-1.8.tar.gz) · [DarkSnow 0.8.1](https://github.com/rafael2k/darkice/releases/download/v1.8/darksnow-0.8.1.tar.gz) · [SHA-256 checksums](https://github.com/rafael2k/darkice/releases/download/v1.8/SHA256SUMS) · [Release notes](https://github.com/rafael2k/darkice/releases/tag/v1.8)
 
 Each project tarball includes an executable `configure` script. GitHub’s automatic “Source code” downloads contain the entire repository and require the Git build steps below.
 
@@ -18,11 +18,11 @@ For ALSA capture and Ogg Opus on Debian or Ubuntu, download the DarkIce tarball 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 sudo apt install build-essential pkg-config libasound2-dev libogg-dev libopus-dev
-tar -xzf darkice-1.7.tar.gz
-(cd darkice-1.7 && ./configure --with-alsa --with-opus && make -j4)
+tar -xzf darkice-1.8.tar.gz
+(cd darkice-1.8 && ./configure --with-alsa --with-opus && make -j4)
 ```
 
-The executable is `darkice-1.7/src/darkice`. Use that path in the examples below. To add the optional GUI, install `libgtk-3-dev` and `gettext`, unpack the DarkSnow tarball and run `./configure && make` in its directory. Put the DarkIce executable on your `PATH` before starting DarkSnow.
+The executable is `darkice-1.8/src/darkice`. Use that path in the examples below. To add the optional GUI, install `libgtk-3-dev` and `gettext`, unpack the DarkSnow tarball and run `./configure && make` in its directory. Put the DarkIce executable on your `PATH` before starting DarkSnow.
 
 ## Build from Git on Linux
 
@@ -85,7 +85,7 @@ bitrate = 96
 
 Run the same command and open `http://127.0.0.1:8000/radio.opus` in an Opus player. This example sends credentials and audio in plain text. For remote streaming, use the TLS settings below with a compatible build. The listener URL may use a different port or hostname. To archive the outgoing stream, add `localDumpFile = archive.opus` to the Icecast section.
 
-### Preparing DarkIce 1.8 and DarkSnow 0.8.1
+### What’s new in DarkIce 1.8 and DarkSnow 0.8.1
 
 * **Finishing a recording** — Press Ctrl+C, send `SIGTERM` or click **Stop Streaming** in DarkSnow. Wait for DarkIce to exit so it can write the final audio packets.
 

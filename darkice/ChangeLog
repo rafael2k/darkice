@@ -1,4 +1,4 @@
-DarkIce 1.8 (unreleased)
+27-12-2026 DarkIce 1.8 released
     o Finish buffered audio and write stream trailers on SIGINT and SIGTERM.
       Honor stop requests while retrying an ALSA input or network output.
     o Use 64-bit byte counts for long recordings and transfer reports.
@@ -11,6 +11,8 @@ DarkIce 1.8 (unreleased)
     o Avoid closing the TwoLAME encoder twice on reconnect or shutdown.
     o Open the Shoutcast source before capture and buffer encoded MP3.
       Correct the output count when several destination types are used.
+    o Ignore non-audio JACK ports and report an error if jack_auto finds
+      no audio sources instead of crashing.
     o Finish timed recordings at the requested input frame.
     o Handle comments mentioning passwords and preserve # in passwords.
     o Make the example a local recording and update the manuals and FAQ.

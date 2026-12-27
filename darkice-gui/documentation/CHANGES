@@ -1,4 +1,4 @@
-DarkSnow 0.8.1 (unreleased)
+0.8.1 (2026-12-27)
   Build Debian and Ubuntu packages for amd64 and arm64 in CI.
   Document how to finish recordings with DarkIce 1.8.
   Add Icecast 2 (TLS), 24-bit ALSA layouts and Ogg FLAC to station profiles.

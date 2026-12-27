@@ -1,4 +1,4 @@
-DarkIce 1.8 (unreleased)
+27-12-2026 DarkIce 1.8
 
     Ctrl+C and SIGTERM now let encoders finish their last packets. This
     also applies to Stop Streaming in DarkSnow. Long recordings use
@@ -7,6 +7,7 @@ DarkIce 1.8 (unreleased)
     Icecast 2 can verify TLS source connections. DarkIce can reopen a
     disconnected ALSA input and retry failed streams independently.
     Native 24-bit ALSA input works with Ogg Vorbis and Ogg FLAC.
+    If JACK has no audio sources, jack_auto now reports an error.
     The sample now records a short local Opus file.
 
 23-12-2026 DarkIce 1.7

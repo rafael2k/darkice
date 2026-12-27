@@ -50,7 +50,9 @@ to make configuration fail if a dependency is missing.
 
 Run make check with Python 3 and ALSA available. The tests selected depend
 on the build. Install FFmpeg for decoding checks and the openssl command
-for the loopback TLS test. Run make distcheck to test a source archive.
+for the loopback TLS test. With JACK and Vorbis enabled, install JACK2
+for the jack_auto test. It starts isolated servers using the dummy driver.
+Run make distcheck to test a source archive.
 
 First recording
 ---------------
