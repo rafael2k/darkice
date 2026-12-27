@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DarkSnow 0.9.0\n"
 "Report-Msgid-Bugs-To: https://github.com/rafael2k/darkice/issues\n"
-"POT-Creation-Date: 2026-12-27 01:33+0000\n"
+"POT-Creation-Date: 2026-12-27 19:55+0000\n"
 "PO-Revision-Date: 2026-12-27 01:33+0000\n"
 "Last-Translator: Rafael Diniz <rafael@riseup.net>\n"
 "Language-Team: Rafael Diniz <rafael@riseup.net>\n"
@@ -16,276 +16,296 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: darksnow.c:79
+#: darksnow.c:80
 msgid "Select a local file."
 msgstr "Selecione um arquivo local."
 
-#: darksnow.c:93 darksnow.c:245
+#: darksnow.c:94 darksnow.c:259
 msgid "Local Dump File"
 msgstr "Arquivo de Gravação Local"
 
-#: darksnow.c:94 darksnow.c:141
+#: darksnow.c:95 darksnow.c:142
 msgid "Save Configuration"
 msgstr "Salvar Configuração"
 
-#: darksnow.c:94 darksnow.c:140
+#: darksnow.c:95 darksnow.c:141
 msgid "Open Configuration"
 msgstr "Abrir Configuração"
 
-#: darksnow.c:120
+#: darksnow.c:121
 msgid "Stream live audio or record to a file with DarkIce."
 msgstr "Transmita áudio ao vivo ou grave em arquivo com o DarkIce."
 
-#: darksnow.c:122
+#: darksnow.c:123
 msgid "DarkSnow on GitHub"
 msgstr "DarkSnow no GitHub"
 
-#: darksnow.c:142
+#: darksnow.c:143
 msgid "Quit and keep DarkIce running"
 msgstr "Sair e manter o DarkIce em execução"
 
-#: darksnow.c:143
+#: darksnow.c:144
 msgid "Quit"
 msgstr "Sair"
 
-#: darksnow.c:144
+#: darksnow.c:145
 msgid "About"
 msgstr "Sobre"
 
-#: darksnow.c:145
+#: darksnow.c:146
 msgid "File"
 msgstr "Arquivo"
 
-#: darksnow.c:146
+#: darksnow.c:147
 msgid "Help"
 msgstr "Ajuda"
 
-#: darksnow.c:225
+#: darksnow.c:226
 msgid "Choose xaac for xHE-AAC with FDK 3. Use Constant bitrate and 16-bit input."
 msgstr "Selecione xaac para xHE-AAC com FDK 3. Use taxa de bits constante e entrada de 16 bits."
 
-#: darksnow.c:226
+#: darksnow.c:227
 msgid "DarkSnow uses MP3 for Icecast 1 and Shoutcast."
 msgstr "O DarkSnow usa MP3 para Icecast 1 e Shoutcast."
 
-#: darksnow.c:228
+#: darksnow.c:229
 msgid "Recording filename"
 msgstr "Nome do arquivo de gravação"
 
-#: darksnow.c:228 darksnow.c:244
+#: darksnow.c:229 darksnow.c:258
 msgid "Optional"
 msgstr "Opcional"
 
-#: darksnow.c:232
+#: darksnow.c:243
 msgid "Server Options"
 msgstr "Opções do Servidor"
 
-#: darksnow.c:233
+#: darksnow.c:248
 msgid "Streaming Destination: "
 msgstr "Destino da Transmissão: "
 
-#: darksnow.c:235
+#: darksnow.c:249
 msgid "Server: "
 msgstr "Servidor: "
 
-#: darksnow.c:237
+#: darksnow.c:251
 msgid "Port: "
 msgstr "Porta: "
 
-#: darksnow.c:238
+#: darksnow.c:252
 msgid "Mount Point: "
 msgstr "Ponto de Montagem: "
 
-#: darksnow.c:240
+#: darksnow.c:254
 msgid "Password: "
 msgstr "Senha: "
 
-#: darksnow.c:242
+#: darksnow.c:256
 msgid "Verbosity level: "
 msgstr "Nível de detalhes: "
 
-#: darksnow.c:243
+#: darksnow.c:257
 msgid "Remote Dump File: "
 msgstr "Arquivo de gravação remota: "
 
-#: darksnow.c:250
+#: darksnow.c:264
 msgid "Add date to local dump filename? "
 msgstr "Adicionar a data ao nome do arquivo local? "
 
-#: darksnow.c:253
+#: darksnow.c:267
 msgid "Audio Options"
 msgstr "Opções de Áudio"
 
-#: darksnow.c:254
+#: darksnow.c:275
 msgid "Input device: "
 msgstr "Dispositivo de entrada: "
 
-#: darksnow.c:256
+#: darksnow.c:276
 msgid "Sample rate (Hz): "
 msgstr "Taxa de amostragem (Hz): "
 
-#: darksnow.c:258
+#: darksnow.c:278
 msgid "Bits per sample: "
 msgstr "Bits por amostra: "
 
-#: darksnow.c:259
+#: darksnow.c:279
 msgid "Number of channels: "
 msgstr "Número de canais: "
 
-#: darksnow.c:260
+#: darksnow.c:287
 msgid "Format: "
 msgstr "Formato: "
 
-#: darksnow.c:262 darksnow.c:264 config_files.c:118
+#: darksnow.c:288 darksnow.c:290 config_files.c:119
 msgid "Constant"
 msgstr "Constante"
 
-#: darksnow.c:262 config_files.c:120
+#: darksnow.c:288 config_files.c:121
 msgid "Average"
 msgstr "Média"
 
-#: darksnow.c:263 config_files.c:122
+#: darksnow.c:289 config_files.c:123
 msgid "Variable"
 msgstr "Variável"
 
-#: darksnow.c:264
+#: darksnow.c:290
 msgid "Bitrate mode: "
 msgstr "Modo da taxa de bits: "
 
-#: darksnow.c:265
+#: darksnow.c:291
 msgid "Bitrate (kb/s): "
 msgstr "Taxa de bits (kb/s): "
 
-#: darksnow.c:267
+#: darksnow.c:293
 msgid "Quality: "
 msgstr "Qualidade: "
 
-#: darksnow.c:269
+#: darksnow.c:295
 msgid "Buffer size (s): "
 msgstr "Tamanho do buffer (s): "
 
-#: darksnow.c:272
+#: darksnow.c:298
 msgid "Streaming Description"
 msgstr "Descrição da Transmissão"
 
-#: darksnow.c:273
+#: darksnow.c:299
 msgid "Radio Name: "
 msgstr "Nome da Rádio: "
 
-#: darksnow.c:274
+#: darksnow.c:300
 msgid "URL: "
 msgstr "URL: "
 
-#: darksnow.c:275
+#: darksnow.c:301
 msgid "Description: "
 msgstr "Descrição: "
 
-#: darksnow.c:276
+#: darksnow.c:302
 msgid "Genre: "
 msgstr "Gênero: "
 
-#: darksnow.c:277
+#: darksnow.c:303
 msgid "Public: "
 msgstr "Pública: "
 
-#: darksnow.c:308
+#: darksnow.c:337
 msgid "Start Streaming"
 msgstr "Iniciar Transmissão"
 
-#: darksnow.c:310 interface.c:228
+#: darksnow.c:339 interface.c:274
 msgid "Stop Streaming"
 msgstr "Parar Transmissão"
 
-#: darksnow.c:315 interface.c:42
+#: darksnow.c:344 interface.c:45
 msgid "Show Details"
 msgstr "Mostrar Detalhes"
 
-#: darksnow.c:318 interface.c:132
+#: darksnow.c:347 interface.c:158
 msgid "Streaming Status: Stopped"
 msgstr "Estado da Transmissão: Parada"
 
-#: darksnow.c:348
-msgid "DarkIce is missing from PATH. Install it before starting a stream."
-msgstr "O DarkIce não está no PATH. Instale-o antes de iniciar a transmissão."
+#: darksnow.c:378
+msgid "DarkIce was not found. Check DARKICE_BIN or PATH."
+msgstr "Não foi possível encontrar o DarkIce. Verifique DARKICE_BIN ou PATH."
 
-#: config_files.c:60
+#: config_files.c:61
 msgid "The configuration must be UTF-8 text."
 msgstr "A configuração deve ser um texto em UTF-8."
 
-#: config_files.c:70
+#: config_files.c:71
 msgid "Invalid DarkSnow configuration."
 msgstr "Configuração inválida do DarkSnow."
 
-#: config_files.c:78
+#: config_files.c:79
 msgid "Incomplete DarkSnow configuration."
 msgstr "Configuração incompleta do DarkSnow."
 
-#: config_files.c:100
+#: config_files.c:101
 msgid "Each field must fit on one line."
 msgstr "Cada campo deve ocupar uma única linha."
 
-#: config_files.c:145
+#: config_files.c:147
 msgid "Choose a streaming destination."
 msgstr "Escolha o destino da transmissão."
 
-#: config_files.c:147
+#: config_files.c:149
 msgid "Choose a bitrate mode."
 msgstr "Escolha o modo de taxa de bits."
 
-#: config_files.c:161
+#: config_files.c:156
+msgid "The selected encoder is unavailable in this DarkIce build."
+msgstr "O codificador selecionado não está disponível nesta compilação do DarkIce."
+
+#: config_files.c:158
+msgid "This DarkIce build does not support TLS."
+msgstr "Esta compilação do DarkIce não oferece suporte a TLS."
+
+#: config_files.c:167
 msgid "For 24-bit input, choose ALSA and Ogg Vorbis or Ogg FLAC."
 msgstr "Para entrada de 24 bits, escolha ALSA e Ogg Vorbis ou Ogg FLAC."
 
-#: config_files.c:163
+#: config_files.c:169
 msgid "xHE-AAC requires Constant bitrate."
 msgstr "O xHE-AAC requer taxa de bits constante."
 
-#: config_files.c:166
+#: config_files.c:172
 msgid "Choose mono or stereo."
 msgstr "Escolha mono ou estéreo."
 
-#: config_files.c:186
+#: config_files.c:192
 msgid "Choose a local file for recording."
 msgstr "Escolha um arquivo local para gravar."
 
-#: config_files.c:192
+#: config_files.c:198
 msgid "Enter the server, port and mount point."
 msgstr "Informe o servidor, a porta e o ponto de montagem."
 
-#: config_files.c:193
+#: config_files.c:199
 msgid "yes"
 msgstr "sim"
 
-#: config_files.c:214
+#: config_files.c:219
 #, c-format
 msgid "DarkIce configuration line too long for %.*s."
 msgstr "Linha de configuração do DarkIce muito longa para %.*s."
 
-#: interface.c:42
+#: interface.c:45
 msgid "Hide Details"
 msgstr "Esconder Detalhes"
 
-#: interface.c:153
-msgid "Verbosity must be between 0 and 10."
-msgstr "O nível de detalhes deve estar entre 0 e 10."
+#: interface.c:126
+msgid "Reconnecting audio input…"
+msgstr "Reconectando a entrada de áudio…"
 
-#: interface.c:178
+#: interface.c:127
+msgid "Reconnecting output…"
+msgstr "Reconectando a saída…"
+
+#: interface.c:127 interface.c:224
 msgid "Streaming Status: Started"
 msgstr "Estado da Transmissão: Iniciada"
 
-#: interface.c:199
+#: interface.c:179
+msgid "Verbosity must be between 0 and 10."
+msgstr "O nível de detalhes deve estar entre 0 e 10."
+
+#: interface.c:224
+msgid "Starting DarkIce…"
+msgstr "Iniciando o DarkIce…"
+
+#: interface.c:245
 msgid "Stopping DarkIce…"
 msgstr "Parando o DarkIce…"
 
-#: interface.c:226
+#: interface.c:272
 msgid "Stop DarkIce before quitting?"
 msgstr "Parar o DarkIce antes de sair?"
 
-#: interface.c:227
+#: interface.c:273
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: interface.c:227
+#: interface.c:273
 msgid "Keep streaming"
 msgstr "Continuar transmitindo"
 

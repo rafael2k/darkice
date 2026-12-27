@@ -6,8 +6,18 @@ darksnow \- record or stream live audio with DarkIce
 .SH DESCRIPTION
 DarkSnow is a GTK 4 desktop interface for DarkIce. It runs the
 .B darkice
-executable found on PATH. Start it as the user who owns the audio
-session. Supported codecs and devices depend on the DarkIce build.
+executable as a separate process. Start it as the user who owns the
+audio session. Set
+.B DARKICE_BIN
+to select a particular executable. Otherwise DarkSnow searches its own
+directory, the combined build tree and then PATH. Hover over Start
+Streaming to see the selected path.
+.PP
+If DarkIce supports
+.BR \-\-capabilities ,
+the title shows its version and presets reflect the available inputs,
+codecs and TLS support. With older versions, check that the selected
+options are available in your DarkIce build.
 .SH RECORDING
 Under Server Options, choose File and use Local Dump File to select
 a new recording path. An existing file may be overwritten.
@@ -27,8 +37,10 @@ Local Dump File optionally saves a copy of the encoded stream.
 Remote Dump File applies to Icecast 1. Set the station name and other
 metadata under Streaming Description.
 .PP
-Use Show Details to see DarkIce messages. The status tracks the local
-process. Confirm playback using the listener URL. By default DarkIce
+Use Show Details to see DarkIce messages. Current DarkIce reports
+startup and reconnection over a private pipe, even at verbosity zero.
+With older versions the status tracks the local process only.
+Confirm playback using the listener URL. By default DarkIce
 retries a lost ALSA input by name and reconnects a dropped stream.
 Stop Streaming stops only the process started by this window.
 When quitting, choose Keep streaming to leave that process running.

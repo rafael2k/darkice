@@ -23,16 +23,22 @@ For an ALSA and Opus build on Debian or Ubuntu, install the prerequisites.
 
     sudo apt install build-essential pkg-config libasound2-dev libogg-dev libopus-dev
 
-In the unpacked darkice-VERSION.tar.gz release directory, run
+In the unpacked source archive, run
 
     ./configure --with-alsa --with-opus
     make
     make check
 
 For Git or GitHub's automatic source archives, also install autoconf,
-automake and libtool. In the darkice subdirectory, replace ./configure
+automake and libtool. At the repository root, replace ./configure
 with ./autogen.sh using the same options. The script runs configure.
 Use ./configure --help to see all options. Run make install if desired.
+
+DarkSnow builds automatically when GTK 4.10+, GLib 2.68+, gettext and
+glib-compile-resources are installed. Use --enable-darksnow to require it
+or --disable-darksnow for just the encoder. See darkice-gui/README.
+Run darkice/src/darkice --capabilities to check the compiled features.
+The older standalone DarkIce 1.8 archive uses src/darkice and darkice.cfg.
 
 The build detects optional libraries. Request specific features explicitly
 to make configuration fail if a dependency is missing.
@@ -64,7 +70,7 @@ transfer count in the log measures input bytes, not encoded file size.
 
 From the build directory, run as the user who owns the audio session.
 
-    src/darkice -v 3 -c darkice.cfg
+    darkice/src/darkice -v 3 -c darkice/darkice.cfg
 
 The example records ten seconds from the default ALSA input. It replaces
 test.opus in the current directory. Play the file before configuring a
@@ -108,7 +114,7 @@ AAC output
 For xHE-AAC, install the fdk-xhe-aac development files from FDK-AAC 3.0.0
 or newer (https://github.com/mstorsjo/fdk-aac). DarkIce detects the
 fdk-xhe-aac and fdk-aac pkg-config modules independently. To require
-xHE-AAC when building a Git checkout, run these commands from darkice/
+xHE-AAC when building a Git checkout, run these commands from the repository root
 
     ./autogen.sh --with-fdk-xhe-aac
     make
@@ -158,7 +164,7 @@ Reporting problems
 
 Check FAQ, then open an issue at https://github.com/rafael2k/darkice/issues.
 Include the version or Git revision, OS, configure options, device, encoder,
-steps to reproduce and the output of src/darkice -v 3 -c radio.cfg.
+steps to reproduce and the output of darkice/src/darkice -v 3 -c radio.cfg.
 Remove credentials and private URLs from configuration files and logs.
 
 For a crash, rebuild with debugging enabled and capture all thread stacks.
@@ -166,7 +172,7 @@ For a crash, rebuild with debugging enabled and capture all thread stacks.
     ./configure --enable-debug
     make clean
     make
-    gdb --args src/darkice -c radio.cfg
+    gdb --args darkice/src/darkice -c radio.cfg
     (gdb) run
     (gdb) thread apply all bt
 

@@ -1,3 +1,7 @@
+Unreleased
+    o Build DarkIce and optional GTK 4 DarkSnow from the repository root.
+    o Report build capabilities and live status events to frontends.
+
 27-12-2026 DarkIce 1.8 released
     o Finish buffered audio and write stream trailers on SIGINT and SIGTERM.
       Honor stop requests while retrying an ALSA input or network output.

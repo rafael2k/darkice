@@ -1,16 +1,42 @@
-dnl Process this file with autoconf to produce a configure script.
-AC_INIT(darkice, 1.8)
-AC_CONFIG_SRCDIR(src/DarkIce.cpp)
-AM_CONFIG_HEADER(src/config.h)
-
-AM_INIT_AUTOMAKE
-
+AC_INIT([DarkIce], [1.8], [https://github.com/rafael2k/darkice/issues], [darkice-suite])
+AC_SUBST([DARKSNOW_VERSION], [0.9.0])
+AC_CONFIG_SRCDIR([darkice/src/DarkIce.cpp])
+AC_CONFIG_AUX_DIR([build-aux])
+AC_CONFIG_HEADERS([darkice/src/config.h])
+AM_INIT_AUTOMAKE([foreign])
 AC_PROG_CC
 AC_PROG_CXX
 AC_PROG_INSTALL
-
 PKG_PROG_PKG_CONFIG
 
+AC_ARG_ENABLE([darkice],
+    AS_HELP_STRING([--disable-darkice], [build only the DarkSnow frontend]),
+    [], [enable_darkice=yes])
+AC_ARG_ENABLE([darksnow],
+    AS_HELP_STRING([--enable-darksnow], [build the GTK 4 frontend @<:@auto@:>@]),
+    [], [enable_darksnow=auto])
+AS_CASE([$enable_darkice], [yes|no], [], [AC_MSG_ERROR([use --enable-darkice or --disable-darkice])])
+AS_CASE([$enable_darksnow], [yes|no|auto], [], [AC_MSG_ERROR([use --enable-darksnow or --disable-darksnow])])
+
+AS_IF([test "x$enable_darksnow" != xno], [
+    PKG_CHECK_MODULES([GTK], [gtk4 >= 4.10 glib-2.0 >= 2.68],
+        [have_gtk=yes], [have_gtk=no])
+    AC_CHECK_HEADERS([libintl.h])
+    AC_PATH_PROG([GLIB_COMPILE_RESOURCES], [glib-compile-resources])
+    AC_PATH_PROG([MSGFMT], [msgfmt])
+    AS_IF([test "$have_gtk" = yes && test "$ac_cv_header_libintl_h" = yes &&
+           test -n "$GLIB_COMPILE_RESOURCES" && test -n "$MSGFMT"],
+        [enable_darksnow=yes],
+        [test "$enable_darksnow" = yes || test "$enable_darkice" = no],
+        [AC_MSG_ERROR([DarkSnow needs GTK 4.10+, GLib 2.68+, glib-compile-resources and gettext])],
+        [enable_darksnow=no])
+])
+AS_IF([test "$enable_darkice" = no && test "$enable_darksnow" = no],
+      [AC_MSG_ERROR([enable at least one of DarkIce or DarkSnow])])
+AM_CONDITIONAL([BUILD_DARKICE], [test "$enable_darkice" = yes])
+AM_CONDITIONAL([BUILD_DARKSNOW], [test "$enable_darksnow" = yes])
+
+AS_IF([test "$enable_darkice" = yes], [
 AC_ARG_WITH([openssl],
     AS_HELP_STRING([--with-openssl], [require OpenSSL for Icecast 2 TLS @<:@check@:>@]),
     [], [with_openssl=check])
@@ -23,11 +49,11 @@ AS_IF([test -n "$OPENSSL_LIBS"],
     [AC_DEFINE([HAVE_OPENSSL], [1], [build with OpenSSL for Icecast 2 TLS])])
 
 dnl AC_STDC_HEADERS
-AC_HAVE_HEADERS(errno.h fcntl.h stdio.h stdlib.h string.h unistd.h limits.h)
-AC_HAVE_HEADERS(signal.h time.h sys/time.h sys/types.h sys/wait.h math.h)
-AC_HAVE_HEADERS(netdb.h netinet/in.h sys/ioctl.h sys/socket.h sys/stat.h)
-AC_HAVE_HEADERS(sched.h pthread.h termios.h)
-AC_HAVE_HEADERS(sys/soundcard.h sys/audio.h sys/audioio.h)
+AC_CHECK_HEADERS(errno.h fcntl.h stdio.h stdlib.h string.h unistd.h limits.h)
+AC_CHECK_HEADERS(signal.h time.h sys/time.h sys/types.h sys/wait.h math.h)
+AC_CHECK_HEADERS(netdb.h netinet/in.h sys/ioctl.h sys/socket.h sys/stat.h)
+AC_CHECK_HEADERS(sched.h pthread.h termios.h)
+AC_CHECK_HEADERS(sys/soundcard.h sys/audio.h sys/audioio.h)
 AC_HEADER_SYS_WAIT()
 
 AC_TYPE_PID_T()
@@ -267,25 +293,11 @@ AS_CASE([$with_samplerate],
 AS_IF(test -n "$SRC_LIBS",
     AC_DEFINE(HAVE_SRC_LIB, 1, [build with samplerate conversion through libsamplerate]))
 
-AM_CONDITIONAL(HAVE_SRC_LIB, test -n "${SRC_LIBS}")
-
-AC_PATH_PROG([PYTHON3], [python3])
-AM_CONDITIONAL([TEST_JACK], [test -n "$PYTHON3" && test -n "$JACK_LIBS" && test -n "$VORBIS_LIBS"])
-AM_CONDITIONAL([TEST_ALSA], [test -n "$ALSA_LIBS"])
-AM_CONDITIONAL([TEST_STOP], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
-    test -n "$FLAC_LIBS$VORBIS_LIBS$OPUS_LIBS$FDKXHEAAC_LIBS"])
-AM_CONDITIONAL([TEST_PCM24], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
-    test -n "$FLAC_LIBS$VORBIS_LIBS"])
-AM_CONDITIONAL([TEST_OPUS], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" && test -n "$OPUS_LIBS"])
-AM_CONDITIONAL([TEST_AAC], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
-    test -n "$FAAC_LIBS$FDKAAC_LIBS$FDKXHEAAC_LIBS"])
 dnl-----------------------------------------------------------------------------
 dnl check for MSG_NOSIGNAL for the send() function in libsocket
 dnl-----------------------------------------------------------------------------
 AC_MSG_CHECKING(for MSG_NOSIGNAL)
-AC_TRY_COMPILE([#include <sys/socket.h>], [
-    int f = MSG_NOSIGNAL;
-], [
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <sys/socket.h>]], [[int f = MSG_NOSIGNAL;]])], [
     # Yes, we have it...
     AC_MSG_RESULT(yes)
     AC_DEFINE(HAVE_MSG_NOSIGNAL, 1, [use MSG_NOSIGNAL for send()])
@@ -314,5 +326,22 @@ AS_IF([test "x$enable_debug" = xyes],
      AC_MSG_RESULT([compiling in debug mode])],
     AC_MSG_RESULT([not compiling in debug mode]))
 
-AC_OUTPUT(Makefile src/Makefile man/Makefile)
+])
+AM_CONDITIONAL(HAVE_SRC_LIB, test -n "${SRC_LIBS}")
 
+AC_PATH_PROG([PYTHON3], [python3])
+AM_CONDITIONAL([TEST_JACK], [test -n "$PYTHON3" && test -n "$JACK_LIBS" && test -n "$VORBIS_LIBS"])
+AM_CONDITIONAL([TEST_ALSA], [test -n "$ALSA_LIBS"])
+AM_CONDITIONAL([TEST_STOP], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
+    test -n "$FLAC_LIBS$VORBIS_LIBS$OPUS_LIBS$FDKXHEAAC_LIBS"])
+AM_CONDITIONAL([TEST_PCM24], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
+    test -n "$FLAC_LIBS$VORBIS_LIBS"])
+AM_CONDITIONAL([TEST_OPUS], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" && test -n "$OPUS_LIBS"])
+AM_CONDITIONAL([TEST_AAC], [test -n "$PYTHON3" && test -n "$ALSA_LIBS" &&
+    test -n "$FAAC_LIBS$FDKAAC_LIBS$FDKXHEAAC_LIBS"])
+
+AC_CONFIG_FILES([Makefile darkice/Makefile darkice/src/Makefile darkice/man/Makefile
+                 darkice-gui/Makefile])
+AC_OUTPUT
+AC_MSG_NOTICE([DarkIce $PACKAGE_VERSION: $enable_darkice])
+AC_MSG_NOTICE([DarkSnow $DARKSNOW_VERSION (GTK 4): $enable_darksnow])

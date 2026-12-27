@@ -91,6 +91,9 @@
 #include <errno.h>
 #endif
 
+#include <cstdio>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include "Util.h"
 
 
@@ -112,6 +115,33 @@ static const char fileid[] = "$Id$";
 
 static_assert(ATOMIC_BOOL_LOCK_FREE == 2, "Signal handling needs lock-free atomics");
 std::atomic<bool> Util::stopping{false};
+int Util::statusFd = -1;
+
+void Util::setStatusFd(int fd)
+{
+    struct stat st;
+    int flags = fcntl(fd, F_GETFL);
+    if (flags < 0 || (flags & O_ACCMODE) == O_RDONLY ||
+        fstat(fd, &st) || !S_ISFIFO(st.st_mode) ||
+        fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0)
+        throw Exception(__FILE__, __LINE__, "status descriptor must be a writable pipe");
+    statusFd = fd;
+}
+
+void Util::status(const char *event, int output) noexcept
+{
+    if (statusFd < 0) return;
+    // One atomic record per transition, even with multiple output threads.
+    // A slow or detached observer may miss updates but cannot stall capture.
+    char line[64];
+    int n = output < 0 ? std::snprintf(line, sizeof(line), "%s\n", event)
+                       : std::snprintf(line, sizeof(line), "%s %d\n", event, output);
+    if (n > 0 && n < int(sizeof(line))) {
+        ssize_t written = write(statusFd, line, n);
+        (void)written;
+    }
+}
+
 
 char
 Util :: base64Table[] = {

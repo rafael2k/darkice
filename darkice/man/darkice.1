@@ -5,6 +5,9 @@ darkice \- capture, encode and stream live audio
 .B darkice
 .RB [ \-c " file" ]
 .RB [ \-v " level" ]
+.RB [ \-s " fd" ]
+.br
+.B darkice \-\-capabilities
 .br
 .B darkice \-h
 .SH DESCRIPTION
@@ -29,6 +32,30 @@ Set verbosity from 0 (silent) to 10 (most detail). The default is 1.
 .TP
 .B \-h
 Display command help and exit.
+.TP
+.B \-\-capabilities
+Print the compiled features and exit without opening a device or reading
+a configuration. The output is a GLib key file with one [darkice] group.
+Protocol 1 provides protocol=1, version, semicolon-separated lists named
+formats and inputs, and a boolean tls. These describe build support, not
+device availability.
+.TP
+.BI "\-s " fd
+Report state changes to an inherited writable pipe descriptor numbered
+3 or higher. Each event is a single ASCII line independent of verbosity.
+The pipe is set to nonblocking mode. A slow or disconnected reader can
+miss events without delaying capture. Watch the process for exit status.
+.SH STATUS EVENTS
+.TP
+.B ready
+The input and outputs have opened.
+.TP
+.BR input-retrying ", " input-ready
+DarkIce is reopening the ALSA input or has successfully reopened it.
+.TP
+.BR "output-retrying N" ", " "output-ready N"
+DarkIce is reconnecting output N or has successfully reconnected it.
+N is the zero-based output index in the running process.
 .SH EXAMPLES
 Run the sample configuration from a writable directory.
 .PP

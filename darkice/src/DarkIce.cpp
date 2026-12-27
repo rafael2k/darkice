@@ -1402,6 +1402,7 @@ DarkIce :: encode ( void )
     }
 
     try {
+        Util::status("ready");
         len = encConnector->transfer( bytes, 4096, 1, 0 );
     } catch (...) {
         encConnector->close();

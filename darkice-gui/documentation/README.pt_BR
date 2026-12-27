@@ -20,10 +20,15 @@ DarkSnow
 Projeto e documentação
 https://github.com/rafael2k/darkice#darksnow
 
-O DarkSnow é uma interface gráfica em GTK 4 para o DarkIce. Ele executa
-o programa darkice encontrado no PATH. Use a mesma conta da sua sessão
-de áudio. Os dispositivos e codificadores disponíveis dependem das
-bibliotecas usadas na compilação do DarkIce.
+O DarkSnow é uma interface gráfica em GTK 4 para o DarkIce. Use a mesma
+conta da sua sessão de áudio. Para escolher o executável, defina
+DARKICE_BIN. Caso contrário, o DarkSnow procura o DarkIce na pasta do
+próprio programa, na árvore de compilação conjunta e por fim no PATH.
+Passe o mouse sobre Iniciar Transmissão para conferir o caminho.
+Com o DarkIce atual, o título da janela indica a versão e os menus
+mostram os codificadores, entradas e suporte a TLS disponíveis.
+Com versões anteriores, as opções continuam editáveis e o estado
+indica se o processo está ativo.
 
 As opções Icecast 2 (TLS), entrada de 24 bits e gravação em Ogg FLAC
 exigem DarkSnow 0.8.1 e DarkIce 1.8 ou versões posteriores.
@@ -31,22 +36,19 @@ exigem DarkSnow 0.8.1 e DarkIce 1.8 ou versões posteriores.
 Compilação e instalação
 -----------------------
 
-Instale um compilador C, make, pkg-config, os arquivos de desenvolvimento
-do GTK 4 (4.10 ou superior), GLib com glib-compile-resources,
-gettext e DarkIce. No Debian 13 ou Ubuntu 24.04, instale libgtk-4-dev.
-Extraia o pacote darksnow-VERSÃO.tar.gz, entre na pasta
-e execute
+Instale as dependências de compilação do DarkIce, o GTK 4.10 ou superior,
+a GLib 2.68 ou superior com glib-compile-resources e o gettext. No Debian
+13 ou Ubuntu 24.04, instale libgtk-4-dev e gettext para a interface.
+Na raiz do repositório, execute
 
-    ./configure
+    ./autogen.sh --enable-darksnow --with-alsa --with-opus
     make
-    ./darksnow
+    ./darkice-gui/darksnow
 
-Se você clonou o repositório ou baixou o código gerado automaticamente
-pelo GitHub, instale também Autoconf e Automake. Na pasta darkice-gui,
-use ./autogen.sh no lugar de ./configure. Se você compilou o DarkIce
-no mesmo repositório, inicie o DarkSnow a partir de darkice-gui com
-
-    PATH="$PWD/../darkice/src:$PATH" ./darksnow
+No pacote de código-fonte darkice-suite, use ./configure no lugar de
+./autogen.sh. Para compilar apenas a interface e usar o DarkIce já
+instalado, configure com --disable-darkice --enable-darksnow e omita
+as opções das bibliotecas de áudio.
 
 Para executar os testes sem monitor, instale Xvfb e xauth e rode
 make check. Use make distcheck para testar o pacote de código-fonte.
@@ -54,8 +56,9 @@ A instalação usa /usr/local por padrão. Para mudar o destino, passe
 --prefix=/usr ao configurar. O comando make install instala o programa,
 o atalho, o ícone, o manual e a tradução para português do Brasil.
 
-No Slackware, configure com --prefix=/usr. Use make make_pkg para criar
-o pacote, make install_pkg para instalar ou make upgrade_pkg para atualizar.
+No Slackware, configure com --prefix=/usr. Execute make -C darkice-gui com
+o alvo make_pkg para criar o pacote, install_pkg para instalar ou
+upgrade_pkg para atualizar.
 
 Teste de gravação
 -----------------
@@ -82,9 +85,10 @@ confiar no certificado. Para Icecast 1 e Shoutcast, o DarkSnow usa MP3.
 
 Preencha o nome da rádio em Descrição da Transmissão. Limpe o campo de
 gravação local se não quiser guardar uma cópia da transmissão. Clique em
-Iniciar Transmissão e acompanhe as mensagens em Mostrar Detalhes. O estado
-indica se o processo local está ativo. Abra o endereço dos ouvintes em um
-reprodutor para conferir o áudio.
+Iniciar Transmissão e acompanhe as mensagens em Mostrar Detalhes. Com o DarkIce
+atual, o estado indica o início da transmissão e as tentativas de
+reconexão mesmo com o nível de detalhes em zero. Abra o endereço dos
+ouvintes em um reprodutor para conferir o áudio.
 
 Para JACK, use jack_auto para conectar automaticamente ou jack para
 conectar as portas manualmente. Use a taxa de amostragem do JACK e

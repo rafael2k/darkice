@@ -3,6 +3,7 @@
 #include "Util.h"
 #include <cerrno>
 #include <cstring>
+#include <unistd.h>
 
 class Unplugged : public AlsaDspSource {
 public:
@@ -24,6 +25,10 @@ public:
 };
 
 int main() {
+    int events[2];
+    if (pipe(events)) return 1;
+    Util::setStatusFd(events[1]);
+
     unsigned char data[6] = {};
     Unplugged device;
     device.configureInput("S24_LE", true);
@@ -45,5 +50,10 @@ int main() {
     stopping.configureInput("S24_LE", true);
     if (!stopping.open() || stopping.read(data, sizeof(data)) != 0 ||
         stopping.attempts != 2 || stopping.isOpen()) return 1;
-    return 0;
+    close(events[1]);
+    const char expected[] = "input-retrying\ninput-ready\ninput-retrying\n";
+    char received[sizeof(expected)] = {};
+    ssize_t count = read(events[0], received, sizeof(received));
+    close(events[0]);
+    return count == sizeof(expected) - 1 && !strcmp(received, expected) ? 0 : 1;
 }

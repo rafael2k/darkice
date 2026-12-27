@@ -17,31 +17,25 @@ jobs:
 
     steps:
     - uses: actions/checkout@v6
-    - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev gettext xvfb xauth
+    - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev gettext xvfb xauth libasound2-dev libopus-dev libogg-dev
     - name: autogen
-      run: ./autogen.sh
-      working-directory: ./darkice-gui
+      run: ./autogen.sh --enable-darksnow --with-alsa --with-opus
     - name: make
       run: make -j
-      working-directory: ./darkice-gui
     - name: Exercise DarkSnow in a virtual display
-      run: make check
-      working-directory: ./darkice-gui
+      run: make check VERBOSE=1
     - name: Check staged installation
       run: make install DESTDIR="$RUNNER_TEMP/darksnow"
-      working-directory: ./darkice-gui
-    - name: Build, test and install the DarkSnow source tarball
-      run: make distcheck
-      working-directory: ./darkice-gui
+    - name: Build, test and install the combined source tarball
+      run: make distcheck VERBOSE=1 DISTCHECK_CONFIGURE_FLAGS="--enable-darksnow --with-alsa --with-opus"
     - name: Checksum the tested source archive
-      working-directory: ./darkice-gui
-      run: sha256sum darksnow-*.tar.gz > SHA256SUMS
+      run: sha256sum darkice-suite-*.tar.gz > SHA256SUMS
     - uses: actions/upload-artifact@v7
       with:
-        name: darksnow-source
+        name: darkice-suite-source
         path: |
-          darkice-gui/darksnow-*.tar.gz
-          darkice-gui/SHA256SUMS
+          darkice-suite-*.tar.gz
+          SHA256SUMS
         if-no-files-found: error
 
   packages:
@@ -65,7 +59,7 @@ jobs:
     - uses: actions/checkout@v6
     - uses: actions/download-artifact@v8
       with:
-        name: darksnow-source
+        name: darkice-suite-source
     - name: Build a native package from the tested source archive
       id: package
       run: |
@@ -73,14 +67,15 @@ jobs:
         . /etc/os-release
         arch=$(dpkg --print-architecture)
         echo "name=darksnow-$ID-$VERSION_ID-$arch" >> "$GITHUB_OUTPUT"
-        archive=$(echo darksnow-*.tar.gz)
+        archive=$(echo darkice-suite-*.tar.gz)
         src=${archive%.tar.gz}
         tar -xzf "$archive"
         cp -r darkice-gui/debian "$src/"
         cd "$src"
         # Give each development build a distinct, upgradeable package version.
         revision="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT.$(printf %.12s "$GITHUB_SHA")"
-        version="${src#darksnow-}+git$revision-1~$VERSION_CODENAME"
+        gui_version=$(dpkg-parsechangelog -S Version)
+        version="${gui_version%-*}+git$revision-1~$VERSION_CODENAME"
         sed -i "1s/(.*)/($version)/" debian/changelog
         dpkg-buildpackage -us -uc -b
     - name: Install and launch the packaged application

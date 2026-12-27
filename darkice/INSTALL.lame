@@ -9,7 +9,7 @@ unpacked DarkIce release directory run
     make
     make check
 
-For Git, use ./autogen.sh --with-lame in the darkice directory instead
+For Git, use ./autogen.sh --with-lame at the repository root instead
 of the configure command. If LAME is installed under /opt/lame, add
 --with-lame-prefix=/opt/lame. Check for include/lame/lame.h and the
 libmp3lame library under that prefix.
