@@ -50,7 +50,7 @@ test-gui: test-gui.o test-main.o $(objects)
 	$(CC) $(LDFLAGS) -o $@ $^ $(GTK_LIBS)
 
 check: test-gui
-	xvfb-run -a env G_DEBUG=fatal-criticals GSETTINGS_BACKEND=memory ./test-gui
+	xvfb-run -a env GDK_BACKEND=x11 GSK_RENDERER=cairo GTK_A11Y=none G_DEBUG=fatal-criticals GSETTINGS_BACKEND=memory ./test-gui
 
 man/darksnow.1.gz: man/darksnow.1
 	gzip -c $< > $@

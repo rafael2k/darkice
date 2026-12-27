@@ -3,7 +3,7 @@
 [![DarkIce build](https://github.com/rafael2k/darkice/actions/workflows/darkice.yml/badge.svg?branch=master)](https://github.com/rafael2k/darkice/actions/workflows/darkice.yml)
 [![DarkSnow build](https://github.com/rafael2k/darkice/actions/workflows/darkice-gui.yml/badge.svg?branch=master)](https://github.com/rafael2k/darkice/actions/workflows/darkice-gui.yml)
 
-**DarkIce** captures live audio, encodes it, and sends it to Icecast or Shoutcast. A single input can feed several stations and a local recording at the same time. Run DarkIce from the command line or use [DarkSnow](#darksnow), its GTK 3 desktop interface.
+**DarkIce** captures live audio, encodes it, and sends it to Icecast or Shoutcast. A single input can feed several stations and a local recording at the same time. Run DarkIce from the command line or use [DarkSnow](#darksnow), its GTK desktop interface.
 
 [Record a test clip](#record-a-test-clip) · [Stream to Icecast](#stream-to-icecast) · [Choose a codec](#choose-a-codec) · [Configuration reference](darkice/man/darkice.cfg.5)
 
@@ -22,7 +22,7 @@ tar -xzf darkice-1.8.tar.gz
 (cd darkice-1.8 && ./configure --with-alsa --with-opus && make -j4)
 ```
 
-The executable is `darkice-1.8/src/darkice`. Use that path in the examples below. To add the optional GUI, install `libgtk-3-dev` and `gettext`, unpack the DarkSnow tarball and run `./configure && make` in its directory. Put the DarkIce executable on your `PATH` before starting DarkSnow.
+The executable is `darkice-1.8/src/darkice`. Use that path in the examples below. To build the released DarkSnow 0.8.1 (GTK 3), install `libgtk-3-dev` and `gettext`, unpack the DarkSnow tarball and run `./configure && make` in its directory. Put the DarkIce executable on your `PATH` before starting DarkSnow.
 
 ## Build from Git on Linux
 
@@ -127,10 +127,10 @@ These are development builds. APT installs the distribution's DarkIce package if
 
 ### Build DarkSnow from Git
 
-To try both programs from the checkout, run these commands from the repository root after building DarkIce.
+DarkSnow from Git requires GTK 4.10 or newer and reads existing station profiles. After building DarkIce, run these commands from the repository root on Debian 13 or Ubuntu 24.04.
 
 ```sh
-sudo apt install libgtk-3-dev gettext
+sudo apt install libgtk-4-dev gettext
 (cd darkice-gui && ./autogen.sh && make -j4)
 PATH="$PWD/darkice/src:$PATH" ./darkice-gui/darksnow
 ```

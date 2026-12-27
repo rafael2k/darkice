@@ -10,8 +10,12 @@ int darksnow_main(int argc, char **argv);
 static char *program;
 
 static void set(GtkWidget *widget, const char *value) {
-  if (GTK_IS_COMBO_BOX(widget)) widget = gtk_bin_get_child(GTK_BIN(widget));
-  gtk_entry_set_text(GTK_ENTRY(widget), value);
+  gtk_editable_set_text(field_entry(widget), value);
+}
+
+static void preset(GtkWidget *widget, const char *value) {
+  g_assert_true(gtk_widget_activate_action(widget, "preset.select", "s", value));
+  g_assert_cmpstr(field_text(widget), ==, value);
 }
 
 static gboolean has_log(const char *message) {
@@ -41,8 +45,21 @@ static void wait_for_stop(void) {
 }
 
 static gboolean exercise(gpointer unused) {
-  /* The About dialog uses the window icon even before make install. */
-  g_assert_true(GDK_IS_PIXBUF(gtk_window_get_icon(GTK_WINDOW(window))));
+  /* Exercise the window action and bundled logo before make install. */
+  GtkIconTheme *theme = gtk_icon_theme_get_for_display(gtk_widget_get_display(window));
+  g_assert_true(gtk_icon_theme_has_icon(theme, gtk_window_get_icon_name(GTK_WINDOW(window))));
+  g_assert_true(gtk_widget_activate_action(window, "win.about", NULL));
+  GListModel *windows = gtk_window_get_toplevels();
+  gboolean found = FALSE;
+  for (guint i = 0; i < g_list_model_get_n_items(windows); i++) {
+    g_autoptr(GtkWindow) dialog = g_list_model_get_item(windows, i);
+    if (!GTK_IS_ABOUT_DIALOG(dialog)) continue;
+    g_assert_true(GDK_IS_TEXTURE(gtk_about_dialog_get_logo(GTK_ABOUT_DIALOG(dialog))));
+    gtk_window_close(dialog);
+    found = TRUE;
+    break;
+  }
+  g_assert_true(found);
   g_autoptr(GError) error = NULL;
   g_autofree char *saved = g_build_filename(g_get_home_dir(), "radio.cfg", NULL);
   g_autofree char *description = g_strnfill(400, 'a');
@@ -51,13 +68,17 @@ static gboolean exercise(gpointer unused) {
   set(entry_mountpoint, "/radio.loas");
   set(entry_pass, "test=1#2");
   set(entry_description, description);
-  set(combo_device, "jack_auto");
+  preset(combo_device, "jack_auto");
+  gtk_check_button_set_active(GTK_CHECK_BUTTON(checkbutton_adddate), TRUE);
   set(combo_format, "xaac");
   set(combo_bitrate, "32");
   set(combo_channel, "2 - Stereo");
   g_assert_true(darksnow_config_store(saved, &error));
   set(entry_description, "");
+  gtk_check_button_set_active(GTK_CHECK_BUTTON(checkbutton_adddate), FALSE);
   g_assert_true(darksnow_config_load(saved, &error));
+  g_assert_true(gtk_check_button_get_active(GTK_CHECK_BUTTON(checkbutton_adddate)));
+  gtk_check_button_set_active(GTK_CHECK_BUTTON(checkbutton_adddate), FALSE);
   g_assert_cmpstr(field_text(entry_description), ==, description);
   g_assert_cmpstr(field_text(entry_pass), ==, "test=1#2");
   g_assert_cmpstr(field_text(entry_genre), ==, "");
@@ -66,11 +87,11 @@ static gboolean exercise(gpointer unused) {
   g_clear_error(&error);
   g_assert_cmpstr(field_text(entry_server), ==, "localhost");
 
-  gtk_button_clicked(GTK_BUTTON(button_start));
+  g_signal_emit_by_name(button_start, "clicked");
   g_assert_true(gtk_widget_get_sensitive(button_start));
   g_assert_true(gtk_widget_get_visible(scroll_text));
   set(entry_description, "");
-  gtk_button_clicked(GTK_BUTTON(button_start));
+  g_signal_emit_by_name(button_start, "clicked");
   g_assert_false(gtk_widget_get_sensitive(button_start));
   g_assert_true(gtk_widget_get_sensitive(button_stop));
   wait_for_log("stream ready");
@@ -85,9 +106,9 @@ static gboolean exercise(gpointer unused) {
   GStatBuf st;
   g_assert_cmpint(g_stat(darkice_cfg, &st), ==, 0);
   g_assert_cmpint(st.st_mode & 077, ==, 0);
-  gtk_button_clicked(GTK_BUTTON(button_detail));
+  g_signal_emit_by_name(button_detail, "clicked");
   g_assert_false(gtk_widget_get_visible(scroll_text));
-  gtk_button_clicked(GTK_BUTTON(button_stop));
+  g_signal_emit_by_name(button_stop, "clicked");
   wait_for_stop();
 
   set(combo_icecast, "Icecast 2 (TLS)");
@@ -104,12 +125,14 @@ static gboolean exercise(gpointer unused) {
   g_assert_true(g_file_get_contents(darkice_cfg, &cfg, NULL, NULL));
   g_assert_nonnull(strstr(cfg, "[icecast2-0]\n"));
   g_assert_nonnull(strstr(cfg, "server = tls://localhost\n"));
+  g_assert_nonnull(strstr(cfg, "device = hw:CARD=Audio,DEV=1\n"));
   g_assert_nonnull(strstr(cfg, "sampleFormat = S24_3LE\n"));
   g_assert_nonnull(strstr(cfg, "bitsPerSample = 24\n"));
   g_assert_nonnull(strstr(cfg, "format = flac\n"));
 
   set(combo_bitspersample, "16");
-  set(combo_icecast, "Icecast 1");
+  preset(combo_icecast, "Icecast 1");
+  g_assert_false(gtk_widget_get_sensitive(combo_format));
   g_assert_true(darkice_config_store(&error));
   g_clear_pointer(&cfg, g_free);
   g_assert_true(g_file_get_contents(darkice_cfg, &cfg, NULL, NULL));
@@ -117,10 +140,12 @@ static gboolean exercise(gpointer unused) {
   g_assert_nonnull(strstr(cfg, "format = mp3\n"));
 
   set(combo_format, "xaac");
-  set(combo_icecast, "File");
+  preset(combo_icecast, "File");
+  g_assert_false(gtk_widget_get_sensitive(entry_server));
+  g_assert_true(gtk_widget_get_sensitive(combo_format));
   set(entry_localdump, "/tmp/test recording.loas");
   set(combo_verbosity, "9");
-  gtk_button_clicked(GTK_BUTTON(button_start));
+  g_signal_emit_by_name(button_start, "clicked");
   wait_for_stop();
   g_assert_true(has_log("encoder failed"));
   g_assert_true(gtk_widget_get_visible(scroll_text));
@@ -130,7 +155,7 @@ static gboolean exercise(gpointer unused) {
   g_assert_nonnull(strstr(cfg, "fileName = /tmp/test recording.loas\n"));
   g_assert_null(strstr(cfg, "password"));
   g_assert_cmpint(g_remove(program), ==, 0);
-  gtk_button_clicked(GTK_BUTTON(button_start));
+  g_signal_emit_by_name(button_start, "clicked");
   g_assert_true(gtk_widget_get_sensitive(button_start));
   g_assert_true(gtk_widget_get_visible(scroll_text));
   g_assert_true(has_log("darkice"));
@@ -138,7 +163,7 @@ static gboolean exercise(gpointer unused) {
   g_remove(saved);
   g_remove(darksnow_cfg);
   g_remove(darkice_cfg);
-  gtk_main_quit();
+  gtk_window_close(GTK_WINDOW(window));
   return G_SOURCE_REMOVE;
 }
 

@@ -25,6 +25,7 @@
 gboolean darksnow_config_load(const char *path, GError **error);
 gboolean darksnow_config_store(const char *path, GError **error);
 gboolean darkice_config_store(GError **error);
+GtkEditable *field_entry(GtkWidget *widget);
 const char *field_text(GtkWidget *widget);
 
 #endif

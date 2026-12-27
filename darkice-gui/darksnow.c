@@ -61,43 +61,62 @@ GtkWidget *combo_verbosity;
 
 typedef enum { OPEN_CONFIG, SAVE_CONFIG, LOCAL_FILE } FileAction;
 
-static void choose_file(GtkWidget *widget, gpointer data) {
+static void file_selected(GObject *source, GAsyncResult *result, gpointer data) {
   FileAction action = GPOINTER_TO_INT(data);
-  gboolean save = action != OPEN_CONFIG;
-  GtkWidget *dialog = gtk_file_chooser_dialog_new(
-      action == LOCAL_FILE ? gettext("Local Dump File") :
-      save ? gettext("Save Configuration") : gettext("Open Configuration"),
-      GTK_WINDOW(window), save ? GTK_FILE_CHOOSER_ACTION_SAVE : GTK_FILE_CHOOSER_ACTION_OPEN,
-      gettext("Cancel"), GTK_RESPONSE_CANCEL,
-      save ? gettext("Save") : gettext("Open"), GTK_RESPONSE_ACCEPT, NULL);
-  GtkFileChooser *chooser = GTK_FILE_CHOOSER(dialog);
-  gtk_file_chooser_set_do_overwrite_confirmation(chooser, save);
-  if (action == SAVE_CONFIG) gtk_file_chooser_set_current_name(chooser, "darksnow.cfg");
-  if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-    g_autofree char *path = gtk_file_chooser_get_filename(chooser);
-    g_autoptr(GError) error = NULL;
-    if (!path) {
-      dark_error(gettext("Select a local file."));
-    } else if (action == LOCAL_FILE) {
-      g_autofree char *name = g_filename_to_utf8(path, -1, NULL, NULL, &error);
-      if (name) gtk_entry_set_text(GTK_ENTRY(entry_localdump), name);
-    } else if (action == OPEN_CONFIG) {
-      darksnow_config_load(path, &error);
-    } else {
-      darksnow_config_store(path, &error);
-    }
-    if (error) dark_error(error->message);
+  GtkFileDialog *dialog = GTK_FILE_DIALOG(source);
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GFile) file = action == OPEN_CONFIG
+      ? gtk_file_dialog_open_finish(dialog, result, &error)
+      : gtk_file_dialog_save_finish(dialog, result, &error);
+  if (!file) {
+    if (!g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED) &&
+        !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_CANCELLED))
+      dark_error(error->message);
+    return;
   }
-  gtk_widget_destroy(dialog);
+
+  g_autofree char *path = g_file_get_path(file);
+  if (!path) {
+    dark_error(gettext("Select a local file."));
+  } else if (action == LOCAL_FILE) {
+    g_autofree char *name = g_filename_to_utf8(path, -1, NULL, NULL, &error);
+    if (name) gtk_editable_set_text(GTK_EDITABLE(entry_localdump), name);
+  } else if (action == OPEN_CONFIG) {
+    darksnow_config_load(path, &error);
+  } else {
+    darksnow_config_store(path, &error);
+  }
+  if (error) dark_error(error->message);
 }
 
-static void about(GtkWidget *widget, gpointer data) {
+static void choose_file(FileAction action) {
+  g_autoptr(GtkFileDialog) dialog = gtk_file_dialog_new();
+  gtk_file_dialog_set_title(dialog, action == LOCAL_FILE ? gettext("Local Dump File") :
+      action == SAVE_CONFIG ? gettext("Save Configuration") : gettext("Open Configuration"));
+  if (action == SAVE_CONFIG) gtk_file_dialog_set_initial_name(dialog, "darksnow.cfg");
+  if (action == OPEN_CONFIG)
+    gtk_file_dialog_open(dialog, GTK_WINDOW(window), NULL, file_selected, GINT_TO_POINTER(action));
+  else
+    gtk_file_dialog_save(dialog, GTK_WINDOW(window), NULL, file_selected, GINT_TO_POINTER(action));
+}
+
+static void browse_recording(GtkButton *button, gpointer data) {
+  choose_file(LOCAL_FILE);
+}
+
+static void profile(GSimpleAction *action, GVariant *parameter, gpointer data) {
+  choose_file(g_variant_get_boolean(parameter) ? SAVE_CONFIG : OPEN_CONFIG);
+}
+
+static void about(GSimpleAction *action, GVariant *parameter, gpointer data) {
   const char *authors[] = {"Rafael Diniz", NULL};
   const char *artists[] = {"Eddy Parris", NULL};
+  g_autoptr(GdkTexture) icon = gdk_texture_new_from_resource(
+      "/org/darkice/darksnow/icons/32x32/apps/darksnow.png");
   gtk_show_about_dialog(GTK_WINDOW(window),
       "program-name", "DarkSnow",
       "version", VERSION,
-      "logo", gtk_window_get_icon(GTK_WINDOW(window)),
+      "logo", icon,
       "comments", gettext("Stream live audio or record to a file with DarkIce."),
       "website", "https://github.com/rafael2k/darkice/tree/master/darkice-gui",
       "website-label", gettext("DarkSnow on GitHub"),
@@ -107,42 +126,82 @@ static void about(GtkWidget *widget, gpointer data) {
       NULL);
 }
 
-static void menu_item(GtkWidget *menu, const char *title, GCallback callback, gpointer data) {
-  GtkWidget *item = gtk_menu_item_new_with_label(title);
-  gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
-  g_signal_connect(item, "activate", callback, data);
+static GtkWidget *menu_bar(void) {
+  static const GActionEntry actions[] = {
+    { .name = "profile", .activate = profile, .parameter_type = "b" },
+    { .name = "detach", .activate = dark_detach },
+    { .name = "quit", .activate = dark_quit },
+    { .name = "about", .activate = about }
+  };
+  g_action_map_add_action_entries(G_ACTION_MAP(window), actions, G_N_ELEMENTS(actions), NULL);
+  g_autoptr(GMenu) bar = g_menu_new();
+  g_autoptr(GMenu) file = g_menu_new();
+  g_autoptr(GMenu) help = g_menu_new();
+  g_menu_append(file, gettext("Open Configuration"), "win.profile(false)");
+  g_menu_append(file, gettext("Save Configuration"), "win.profile(true)");
+  g_menu_append(file, gettext("Quit and don't stop darkice"), "win.detach");
+  g_menu_append(file, gettext("Quit"), "win.quit");
+  g_menu_append(help, gettext("About"), "win.about");
+  g_menu_append_submenu(bar, gettext("File"), G_MENU_MODEL(file));
+  g_menu_append_submenu(bar, gettext("Help"), G_MENU_MODEL(help));
+  return gtk_popover_menu_bar_new_from_model(G_MENU_MODEL(bar));
 }
 
-static GtkWidget *submenu(GtkWidget *bar, const char *title) {
-  GtkWidget *menu = gtk_menu_new();
-  GtkWidget *item = gtk_menu_item_new_with_label(title);
-  gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
-  gtk_menu_shell_append(GTK_MENU_SHELL(bar), item);
-  return menu;
+static void margins(GtkWidget *widget, int size) {
+  gtk_widget_set_margin_start(widget, size);
+  gtk_widget_set_margin_end(widget, size);
+  gtk_widget_set_margin_top(widget, size);
+  gtk_widget_set_margin_bottom(widget, size);
 }
 
 static GtkWidget *page(GtkWidget *notebook, const char *title) {
   GtkWidget *grid = gtk_grid_new();
-  gtk_container_set_border_width(GTK_CONTAINER(grid), 16);
+  margins(grid, 16);
   gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
   gtk_grid_set_column_spacing(GTK_GRID(grid), 16);
   gtk_notebook_append_page(GTK_NOTEBOOK(notebook), grid, gtk_label_new(title));
   return grid;
 }
 
+static void select_preset(GSimpleAction *action, GVariant *parameter, gpointer entry) {
+  gtk_editable_set_text(GTK_EDITABLE(entry), g_variant_get_string(parameter, NULL));
+}
+
+/* Keep custom device names, rates and older profile values editable. */
+static GtkWidget *preset_field(GtkWidget *entry, const char *title, const char *options) {
+  GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_widget_add_css_class(box, "linked");
+  gtk_widget_set_hexpand(entry, TRUE);
+  gtk_box_append(GTK_BOX(box), entry);
+
+  g_autoptr(GSimpleActionGroup) group = g_simple_action_group_new();
+  g_autoptr(GSimpleAction) select = g_simple_action_new("select", G_VARIANT_TYPE_STRING);
+  g_signal_connect_object(select, "activate", G_CALLBACK(select_preset), entry, 0);
+  g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(select));
+  gtk_widget_insert_action_group(box, "preset", G_ACTION_GROUP(group));
+
+  g_autoptr(GMenu) menu = g_menu_new();
+  g_auto(GStrv) items = g_strsplit(options, "|", -1);
+  for (char **item = items; *item; item++) {
+    /* GMenu labels treat a single underscore as a mnemonic. */
+    g_autoptr(GString) label = g_string_new(*item);
+    g_string_replace(label, "_", "__", 0);
+    g_autoptr(GMenuItem) option = g_menu_item_new(label->str, NULL);
+    g_menu_item_set_action_and_target(option, "preset.select", "s", *item);
+    g_menu_append_item(menu, option);
+  }
+  GtkWidget *button = gtk_menu_button_new();
+  gtk_accessible_update_property(GTK_ACCESSIBLE(button), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
+  gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(button), G_MENU_MODEL(menu));
+  gtk_box_append(GTK_BOX(box), button);
+  return box;
+}
+
 static GtkWidget *field(GtkWidget *grid, int row, const char *title,
                         const char *value, const char *options) {
-  GtkWidget *widget, *entry;
-  if (options) {
-    widget = gtk_combo_box_text_new_with_entry();
-    g_auto(GStrv) items = g_strsplit(options, "|", -1);
-    for (char **item = items; *item; item++)
-      gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(widget), *item);
-    entry = gtk_bin_get_child(GTK_BIN(widget));
-  } else {
-    widget = entry = gtk_entry_new();
-  }
-  gtk_entry_set_text(GTK_ENTRY(entry), value);
+  GtkWidget *entry = gtk_entry_new();
+  GtkWidget *widget = options ? preset_field(entry, title, options) : entry;
+  gtk_editable_set_text(GTK_EDITABLE(entry), value);
   gtk_widget_set_hexpand(widget, TRUE);
   GtkWidget *label = gtk_label_new(title);
   gtk_label_set_xalign(GTK_LABEL(label), 0);
@@ -184,7 +243,7 @@ static void create_form(GtkWidget *notebook) {
   entry_remotedump = field(server, 6, gettext("Remote Dump File: "), "", NULL);
   gtk_entry_set_placeholder_text(GTK_ENTRY(entry_remotedump), gettext("Optional"));
   GtkWidget *browse = gtk_button_new_with_label(gettext("Local Dump File"));
-  g_signal_connect(browse, "clicked", G_CALLBACK(choose_file), GINT_TO_POINTER(LOCAL_FILE));
+  g_signal_connect(browse, "clicked", G_CALLBACK(browse_recording), NULL);
   entry_localdump = gtk_entry_new();
   gtk_grid_attach(GTK_GRID(server), browse, 0, 7, 1, 1);
   gtk_grid_attach(GTK_GRID(server), entry_localdump, 1, 7, 1, 1);
@@ -192,22 +251,22 @@ static void create_form(GtkWidget *notebook) {
   gtk_grid_attach(GTK_GRID(server), checkbutton_adddate, 0, 8, 2, 1);
 
   GtkWidget *audio = page(notebook, gettext("Audio Options"));
-  combo_device = field(audio, 0, gettext("Device Input: "), "default",
+  combo_device = field(audio, 0, gettext("Input device: "), "default",
       "default|pulseaudio|jack|jack_auto|hw:0,0|hw:0,1|hw:0,2|hw:1,0|hw:1,1|hw:1,2|/dev/dsp|/dev/dsp0|/dev/dsp1|/dev/dsp2|/dev/dsp3");
-  combo_samplerate = field(audio, 1, gettext("SampleRate: "), "48000",
+  combo_samplerate = field(audio, 1, gettext("Sample rate (Hz): "), "48000",
       "8000|11025|16000|22050|24000|32000|44100|48000|96000");
-  combo_bitspersample = field(audio, 2, gettext("Bits per Sample: "), "16", "16|24|24 (S24_LE)|24 (S24_3LE)|8");
+  combo_bitspersample = field(audio, 2, gettext("Bits per sample: "), "16", "16|24|24 (S24_LE)|24 (S24_3LE)|8");
   combo_channel = field(audio, 3, gettext("Number of channels: "), "1 - Mono", "1 - Mono|2 - Stereo");
   combo_format = field(audio, 4, gettext("Format: "), "ogg/vorbis",
       "mp3|ogg/vorbis|ogg/opus|ogg/flac|aac|aacp|xaac|mp2");
   g_autofree char *modes = g_strjoin("|", gettext("Constant"), gettext("Average"),
                                      gettext("Variable"), NULL);
-  combo_bitratemode = field(audio, 5, gettext("BitRateMode: "), gettext("Constant"), modes);
-  combo_bitrate = field(audio, 6, gettext("BitRate: "), "128",
+  combo_bitratemode = field(audio, 5, gettext("Bitrate mode: "), gettext("Constant"), modes);
+  combo_bitrate = field(audio, 6, gettext("Bitrate (kb/s): "), "128",
       "16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|160|192|224|256");
   combo_quality = field(audio, 7, gettext("Quality: "), "0.8",
                         "1.0|0.9|0.8|0.7|0.6|0.5|0.4|0.3|0.2|0.1");
-  combo_buffersize = field(audio, 8, gettext("Buffer Size: "), "10",
+  combo_buffersize = field(audio, 8, gettext("Buffer size (s): "), "10",
                            "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20");
 
   GtkWidget *description = page(notebook, gettext("Streaming Description"));
@@ -216,79 +275,49 @@ static void create_form(GtkWidget *notebook) {
   entry_description = field(description, 2, gettext("Description: "), "", NULL);
   entry_genre = field(description, 3, gettext("Genre: "), "", NULL);
   combo_public = field(description, 4, gettext("Public: "), "no", "yes|no");
-  g_signal_connect(combo_icecast, "changed", G_CALLBACK(update_destination), NULL);
+  g_signal_connect(field_entry(combo_icecast), "changed", G_CALLBACK(update_destination), NULL);
   update_destination(NULL, NULL);
   set_all_tooltips();
 }
 
 static GtkWidget *action_button(GtkWidget *box, const char *title, GCallback callback) {
   GtkWidget *button = gtk_button_new_with_label(title);
-  gtk_box_pack_start(GTK_BOX(box), button, FALSE, FALSE, 0);
+  gtk_box_append(GTK_BOX(box), button);
   g_signal_connect(button, "clicked", callback, NULL);
   return button;
 }
 
-/* Decode our bundled PNG even on systems without external pixbuf loaders. */
-static cairo_status_t read_icon(void *stream, unsigned char *data, unsigned int length) {
-  gsize count;
-  if (!g_input_stream_read_all(stream, data, length, &count, NULL, NULL) || count != length)
-    return CAIRO_STATUS_READ_ERROR;
-  return CAIRO_STATUS_SUCCESS;
-}
-
-static GdkPixbuf *load_icon(void) {
-  g_autoptr(GInputStream) stream = g_resources_open_stream(
-      "/org/darkice/darksnow/icon/darksnow_icon.png", G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
-  if (!stream) return NULL;
-  cairo_surface_t *surface = cairo_image_surface_create_from_png_stream(read_icon, stream);
-  GdkPixbuf *icon = NULL;
-  if (cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS)
-    icon = gdk_pixbuf_get_from_surface(surface, 0, 0,
-        cairo_image_surface_get_width(surface), cairo_image_surface_get_height(surface));
-  cairo_surface_destroy(surface);
-  return icon;
-}
-
-static void create_window(void) {
-  window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+static void activate(GtkApplication *app, gpointer data) {
+  window = gtk_application_window_new(app);
   gtk_window_set_title(GTK_WINDOW(window), "DarkSnow");
-  g_autoptr(GdkPixbuf) icon = load_icon();
-  gtk_window_set_icon(GTK_WINDOW(window), icon);
+  gtk_window_set_icon_name(GTK_WINDOW(window), "darksnow");
   gtk_window_set_default_size(GTK_WINDOW(window), 550, -1);
-  g_signal_connect(window, "delete-event", G_CALLBACK(main_quit), NULL);
+  g_signal_connect(window, "close-request", G_CALLBACK(main_quit), NULL);
   GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-  gtk_container_add(GTK_CONTAINER(window), box);
-
-  GtkWidget *bar = gtk_menu_bar_new();
-  GtkWidget *file = submenu(bar, gettext("File"));
-  menu_item(file, gettext("Open Configuration"), G_CALLBACK(choose_file), GINT_TO_POINTER(OPEN_CONFIG));
-  menu_item(file, gettext("Save Configuration"), G_CALLBACK(choose_file), GINT_TO_POINTER(SAVE_CONFIG));
-  menu_item(file, gettext("Quit and don't stop darkice"), G_CALLBACK(dark_detach), NULL);
-  menu_item(file, gettext("Quit"), G_CALLBACK(dark_quit), NULL);
-  menu_item(submenu(bar, gettext("Help")), gettext("About"), G_CALLBACK(about), NULL);
-  gtk_box_pack_start(GTK_BOX(box), bar, FALSE, FALSE, 0);
+  gtk_window_set_child(GTK_WINDOW(window), box);
+  gtk_box_append(GTK_BOX(box), menu_bar());
 
   GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
-  gtk_container_set_border_width(GTK_CONTAINER(content), 14);
-  gtk_box_pack_start(GTK_BOX(box), content, TRUE, TRUE, 0);
+  margins(content, 14);
+  gtk_box_append(GTK_BOX(box), content);
   GtkWidget *notebook = gtk_notebook_new();
   create_form(notebook);
-  gtk_box_pack_start(GTK_BOX(content), notebook, FALSE, FALSE, 0);
+  gtk_box_append(GTK_BOX(content), notebook);
 
   GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
   button_start = action_button(actions, gettext("Start Streaming"), G_CALLBACK(dark_start));
-  gtk_style_context_add_class(gtk_widget_get_style_context(button_start),
-                              GTK_STYLE_CLASS_SUGGESTED_ACTION);
+  gtk_widget_add_css_class(button_start, "suggested-action");
   button_stop = action_button(actions, gettext("Stop Streaming"), G_CALLBACK(dark_stop));
   gtk_widget_set_sensitive(button_stop, FALSE);
   GtkWidget *space = gtk_label_new(NULL);
-  gtk_box_pack_start(GTK_BOX(actions), space, TRUE, TRUE, 0);
+  gtk_widget_set_hexpand(space, TRUE);
+  gtk_box_append(GTK_BOX(actions), space);
   button_detail = action_button(actions, gettext("Show Details"), G_CALLBACK(dark_detail));
-  gtk_box_pack_start(GTK_BOX(content), actions, FALSE, FALSE, 0);
+  gtk_box_append(GTK_BOX(content), actions);
 
   label_status = gtk_label_new(gettext("Streaming Status: Stopped"));
   gtk_label_set_xalign(GTK_LABEL(label_status), 0);
-  gtk_box_pack_start(GTK_BOX(content), label_status, FALSE, FALSE, 0);
+  gtk_box_append(GTK_BOX(content), label_status);
 
   text = gtk_text_view_new();
   gtk_text_view_set_editable(GTK_TEXT_VIEW(text), FALSE);
@@ -296,27 +325,17 @@ static void create_window(void) {
   gtk_text_view_set_left_margin(GTK_TEXT_VIEW(text), 8);
   gtk_text_view_set_top_margin(GTK_TEXT_VIEW(text), 6);
   buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(text));
-  scroll_text = gtk_scrolled_window_new(NULL, NULL);
-  gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(scroll_text), GTK_SHADOW_IN);
+  scroll_text = gtk_scrolled_window_new();
+  gtk_scrolled_window_set_has_frame(GTK_SCROLLED_WINDOW(scroll_text), TRUE);
   gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(scroll_text), 130);
-  gtk_container_add(GTK_CONTAINER(scroll_text), text);
-  gtk_box_pack_start(GTK_BOX(content), scroll_text, TRUE, TRUE, 0);
-  gtk_widget_set_no_show_all(scroll_text, TRUE);
-  gtk_widget_show(text);
-  gtk_widget_show_all(window);
-}
-
-int main(int argc, char **argv) {
-  setlocale(LC_ALL, "");
-  bindtextdomain("darksnow", INTLPREFIX "/share/locale");
-  bind_textdomain_codeset("darksnow", "UTF-8");
-  textdomain("darksnow");
-  gtk_init(&argc, &argv);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll_text), text);
+  gtk_widget_set_vexpand(scroll_text, TRUE);
+  gtk_widget_set_visible(scroll_text, FALSE);
+  gtk_box_append(GTK_BOX(content), scroll_text);
 
   g_autofree char *dir = g_build_filename(g_get_home_dir(), ".darksnow", NULL);
   darksnow_cfg = g_build_filename(dir, "darksnow.cfg", NULL);
   darkice_cfg = g_build_filename(dir, "darkice.cfg", NULL);
-  create_window();
 
   g_autoptr(GError) error = NULL;
   if (g_mkdir_with_parents(dir, 0700) < 0) {
@@ -327,8 +346,19 @@ int main(int argc, char **argv) {
   }
   g_autofree char *program = g_find_program_in_path("darkice");
   if (!program) dark_error(gettext("DarkIce is missing from PATH. Install it before starting a stream."));
-  gtk_main();
+  gtk_window_present(GTK_WINDOW(window));
+}
+
+int main(int argc, char **argv) {
+  setlocale(LC_ALL, "");
+  bindtextdomain("darksnow", INTLPREFIX "/share/locale");
+  bind_textdomain_codeset("darksnow", "UTF-8");
+  textdomain("darksnow");
+  g_set_application_name("DarkSnow");
+  g_autoptr(GtkApplication) app = gtk_application_new("org.darkice.darksnow", G_APPLICATION_NON_UNIQUE);
+  g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);
+  int result = g_application_run(G_APPLICATION(app), argc, argv);
   g_free(darkice_cfg);
   g_free(darksnow_cfg);
-  return 0;
+  return result;
 }

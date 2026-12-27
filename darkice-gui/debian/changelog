@@ -1,9 +1,9 @@
-darksnow (0.8.1-1) UNRELEASED; urgency=medium
+darksnow (0.9.0-1) UNRELEASED; urgency=medium
 
-  * Build the GTK 3 application with debhelper compatibility level 13.
+  * Build the GTK 4 application with debhelper compatibility level 13.
   * Run the GUI tests under Xvfb and use the upstream staged installation.
 
- -- Rafael Diniz <rafael@riseup.net>  Fri, 25 Dec 2026 01:45:00 +0000
+ -- Rafael Diniz <rafael@riseup.net>  Sun, 27 Dec 2026 01:00:00 +0000
 
 darksnow (0.6-0ubuntu2) dapper; urgency=low
 

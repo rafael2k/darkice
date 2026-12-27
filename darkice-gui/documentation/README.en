@@ -1,4 +1,4 @@
-# darksnow - a GTK 3 interface for darkice
+# darksnow - a GTK 4 interface for darkice
 # Copyright (C) 2004  Rafael Diniz
 # 
 # This program is free software; you can redistribute it and/or
@@ -18,7 +18,7 @@
 DarkSnow
 ========
 
-DarkSnow is a GTK 3 desktop interface for DarkIce. It starts the darkice
+DarkSnow is a GTK 4 desktop interface for DarkIce. It starts the darkice
 executable on your PATH. Run both as the user who owns the audio session.
 The available devices and encoders depend on how DarkIce was built.
 
@@ -28,8 +28,9 @@ require DarkSnow 0.8.1 and DarkIce 1.8 or later.
 Build and run
 -------------
 
-Install a C compiler, make, pkg-config, GTK 3 development files (3.20 or
-newer), GLib 2.52 or newer with glib-compile-resources, gettext and DarkIce.
+Install a C compiler, make, pkg-config, GTK 4 development files (4.10 or
+newer), GLib with glib-compile-resources, gettext and DarkIce. On Debian
+13 or Ubuntu 24.04, install libgtk-4-dev for the GTK headers.
 In an unpacked darksnow-VERSION.tar.gz release directory, run
 
     ./configure

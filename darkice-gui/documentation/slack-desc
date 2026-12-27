@@ -6,7 +6,7 @@
 # customary to leave one space after the ':'.
 
        |-----handy-ruler------------------------------------------------------|
-darksnow: darksnow (GTK 3 desktop interface for DarkIce)
+darksnow: darksnow (GTK 4 desktop interface for DarkIce)
 darksnow:
 darksnow: Record live audio or stream to Icecast and Shoutcast.
 darksnow: Save station profiles and monitor DarkIce output.

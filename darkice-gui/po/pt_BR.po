@@ -188,36 +188,36 @@ msgid "Format: "
 msgstr "Formato: "
 
 #: darksnow.c:287
-msgid "BitRateMode: "
-msgstr "Modo de codificacao: "
+msgid "Bitrate mode: "
+msgstr "Modo da taxa de bits: "
 
 #: darksnow.c:295
-msgid "BitRate: "
-msgstr "Razao de bits: "
+msgid "Bitrate (kb/s): "
+msgstr "Taxa de bits (kb/s): "
 
 #: darksnow.c:320
-msgid "SampleRate: "
-msgstr "Taxa de Amostragem: "
+msgid "Sample rate (Hz): "
+msgstr "Taxa de amostragem (Hz): "
 
 #: darksnow.c:333
 msgid "Quality: "
 msgstr "Qualidade: "
 
 #: darksnow.c:348
-msgid "Bits per Sample: "
-msgstr "Bits por Amostra: "
+msgid "Bits per sample: "
+msgstr "Bits por amostra: "
 
 #: darksnow.c:355
 msgid "Number of channels: "
-msgstr "Numero de canais: "
+msgstr "Número de canais: "
 
 #: darksnow.c:363
-msgid "Buffer Size: "
-msgstr "Tamanho do Buffer: "
+msgid "Buffer size (s): "
+msgstr "Tamanho do buffer (s): "
 
 #: darksnow.c:389
-msgid "Device Input: "
-msgstr "Dispositivo de Entrada: "
+msgid "Input device: "
+msgstr "Dispositivo de entrada: "
 
 #: darksnow.c:410
 msgid "Radio Name: "

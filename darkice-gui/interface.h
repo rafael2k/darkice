@@ -26,8 +26,8 @@ void dark_start(GtkWidget *widget, gpointer data);
 void dark_stop(GtkWidget *widget, gpointer data);
 void dark_detail(GtkWidget *widget, gpointer data);
 void dark_error(const char *message);
-void dark_quit(GtkWidget *widget, gpointer data);
-void dark_detach(GtkWidget *widget, gpointer data);
-gboolean main_quit(GtkWidget *widget, GdkEvent *event, gpointer data);
+void dark_quit(GSimpleAction *action, GVariant *parameter, gpointer data);
+void dark_detach(GSimpleAction *action, GVariant *parameter, gpointer data);
+gboolean main_quit(GtkWindow *widget, gpointer data);
 
 #endif

@@ -17,7 +17,7 @@ jobs:
 
     steps:
     - uses: actions/checkout@v6
-    - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev gettext xvfb xauth
+    - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev gettext xvfb xauth
     - name: autogen
       run: ./autogen.sh
       working-directory: ./darkice-gui
@@ -61,7 +61,7 @@ jobs:
         apt-get update
         apt-get install -y --no-install-recommends \
           build-essential ca-certificates debhelper desktop-file-utils gettext git \
-          libglib2.0-dev-bin libgtk-3-dev pkg-config xauth xdotool xvfb
+          libglib2.0-dev-bin libgtk-4-dev pkg-config xauth xdotool xvfb
     - uses: actions/checkout@v6
     - uses: actions/download-artifact@v8
       with:
@@ -94,6 +94,7 @@ jobs:
         desktop-file-validate /usr/share/applications/darksnow.desktop
         test -s /usr/share/icons/hicolor/32x32/apps/darksnow.png
         xvfb-run -a sh -ec '
+          export GDK_BACKEND=x11 GSK_RENDERER=cairo GTK_A11Y=none
           /usr/bin/darksnow &
           pid=$!
           trap "kill $pid" EXIT

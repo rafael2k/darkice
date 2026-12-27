@@ -39,14 +39,12 @@ static const struct {
   {"remotedump", &entry_remotedump}, {"localdump", &entry_localdump}
 };
 
-static GtkEntry *field_entry(GtkWidget *widget) {
-  if (GTK_IS_COMBO_BOX(widget))
-    widget = gtk_bin_get_child(GTK_BIN(widget));
-  return GTK_ENTRY(widget);
+GtkEditable *field_entry(GtkWidget *widget) {
+  return GTK_EDITABLE(GTK_IS_BOX(widget) ? gtk_widget_get_first_child(widget) : widget);
 }
 
 const char *field_text(GtkWidget *widget) {
-  return gtk_entry_get_text(field_entry(widget));
+  return gtk_editable_get_text(field_entry(widget));
 }
 
 static gboolean invalid(GError **error, const char *message) {
@@ -82,9 +80,9 @@ gboolean darksnow_config_load(const char *path, GError **error) {
   }
   for (guint i = 0; i < G_N_ELEMENTS(fields); i++) {
     const char *value = g_hash_table_lookup(values, fields[i].key);
-    gtk_entry_set_text(field_entry(*fields[i].widget), value ? value : "");
+    gtk_editable_set_text(field_entry(*fields[i].widget), value ? value : "");
   }
-  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(checkbutton_adddate),
+  gtk_check_button_set_active(GTK_CHECK_BUTTON(checkbutton_adddate),
       g_strcmp0(g_hash_table_lookup(values, "adddate"), "1") == 0);
   return TRUE;
 }
@@ -112,7 +110,7 @@ gboolean darksnow_config_store(const char *path, GError **error) {
     g_string_append_printf(data, "%s=%s\n", fields[i].key, field_text(*fields[i].widget));
   }
   g_string_append_printf(data, "adddate=%d\n",
-      gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checkbutton_adddate)));
+      gtk_check_button_get_active(GTK_CHECK_BUTTON(checkbutton_adddate)));
   return save(path, data, error);
 }
 
@@ -207,7 +205,7 @@ gboolean darkice_config_store(GError **error) {
   }
   if (*local)
     g_string_append_printf(cfg, "fileAddDate = %s\n",
-        gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(checkbutton_adddate)) ? "yes" : "no");
+        gtk_check_button_get_active(GTK_CHECK_BUTTON(checkbutton_adddate)) ? "yes" : "no");
 
   /* DarkIce reads a maximum of 255 bytes per configuration line. */
   for (const char *line = cfg->str; *line; ) {

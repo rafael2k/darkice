@@ -34,18 +34,15 @@
 static GPid child;
 static int output_fd = -1;
 static guint output_watch, stop_timer;
-static gboolean quitting, stopping;
+static gboolean quitting, stopping, asking;
 static GString *pending;
 
 static void show_details(gboolean show) {
   gtk_widget_set_visible(scroll_text, show);
   gtk_button_set_label(GTK_BUTTON(button_detail),
                        show ? gettext("Hide Details") : gettext("Show Details"));
-  if (!show) {
-    int width, height;
-    gtk_window_get_size(GTK_WINDOW(window), &width, &height);
-    gtk_window_resize(GTK_WINDOW(window), width, 1);
-  }
+  if (!show)
+    gtk_window_set_default_size(GTK_WINDOW(window), gtk_widget_get_width(window), -1);
 }
 
 void dark_detail(GtkWidget *widget, gpointer data) {
@@ -137,7 +134,7 @@ static void child_exited(GPid pid, gint status, gpointer data) {
   g_autoptr(GError) error = NULL;
   if (!stopped && !g_spawn_check_wait_status(status, &error))
     dark_error(error->message);
-  if (quitting) gtk_main_quit();
+  if (quitting) g_application_quit(g_application_get_default());
 }
 
 static void setup_child(gpointer data) {
@@ -205,34 +202,38 @@ void dark_stop(GtkWidget *widget, gpointer data) {
   stop_timer = g_timeout_add_seconds(5, force_stop, NULL);
 }
 
-void dark_detach(GtkWidget *widget, gpointer data) {
-  gtk_main_quit();
+void dark_detach(GSimpleAction *action, GVariant *parameter, gpointer data) {
+  g_application_quit(g_application_get_default());
 }
 
-void dark_quit(GtkWidget *widget, gpointer data) {
-  if (!child) {
-    gtk_main_quit();
-    return;
-  }
-  if (quitting) return;
-  GtkWidget *dialog = gtk_message_dialog_new(GTK_WINDOW(window),
-      GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
-      "%s", gettext("Stop DarkIce before quitting?"));
-  gtk_dialog_add_buttons(GTK_DIALOG(dialog),
-      gettext("Cancel"), GTK_RESPONSE_CANCEL,
-      gettext("Keep streaming"), GTK_RESPONSE_NO,
-      gettext("Stop Streaming"), GTK_RESPONSE_YES, NULL);
-  int response = gtk_dialog_run(GTK_DIALOG(dialog));
-  gtk_widget_destroy(dialog);
-  if (response == GTK_RESPONSE_YES && child) {
+static void quit_response(GObject *source, GAsyncResult *result, gpointer data) {
+  int response = gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(source), result, NULL);
+  asking = FALSE;
+  if (response == 2 && child) {
     quitting = TRUE;
     dark_stop(NULL, NULL);
-  } else if (response == GTK_RESPONSE_YES || response == GTK_RESPONSE_NO) {
-    gtk_main_quit();
+  } else if (response == 1 || response == 2) {
+    g_application_quit(g_application_get_default());
   }
 }
 
-gboolean main_quit(GtkWidget *widget, GdkEvent *event, gpointer data) {
-  dark_quit(widget, data);
+void dark_quit(GSimpleAction *action, GVariant *parameter, gpointer data) {
+  if (!child) {
+    g_application_quit(g_application_get_default());
+    return;
+  }
+  if (quitting || asking) return;
+  asking = TRUE;
+  g_autoptr(GtkAlertDialog) dialog = gtk_alert_dialog_new("%s", gettext("Stop DarkIce before quitting?"));
+  const char *buttons[] = {gettext("Cancel"), gettext("Keep streaming"),
+                           gettext("Stop Streaming"), NULL};
+  gtk_alert_dialog_set_buttons(dialog, buttons);
+  gtk_alert_dialog_set_cancel_button(dialog, 0);
+  gtk_alert_dialog_set_default_button(dialog, 0);
+  gtk_alert_dialog_choose(dialog, GTK_WINDOW(window), NULL, quit_response, NULL);
+}
+
+gboolean main_quit(GtkWindow *widget, gpointer data) {
+  dark_quit(NULL, NULL, NULL);
   return TRUE;
 }
