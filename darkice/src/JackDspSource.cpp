@@ -87,6 +87,7 @@
 #endif
 
 #include <climits>
+#include <memory>
 
 #include "Util.h"
 #include "Exception.h"
@@ -163,37 +164,24 @@ JackDspSource :: strip ( void )
 void
 JackDspSource :: do_auto_connect ( void )                   
 {
-    const char **all_ports;
-    unsigned int ch = 0;
-    int          i;
+    Reporter::reportEvent(10, "JackDspSource :: do_auto_connect");
 
-    Reporter::reportEvent( 10, "JackDspSource :: do_auto_connect");
-    
-    // Get a list of all the jack ports
-    all_ports = jack_get_ports (client, NULL, NULL, JackPortIsOutput);
-    if (!ports) {
-        throw Exception( __FILE__, __LINE__, "jack_get_ports() returned NULL.");
+    // A running JACK server can have no audio sources yet.
+    std::unique_ptr<const char *[], decltype(&jack_free)> outputs(
+        jack_get_ports(client, nullptr, JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput),
+        jack_free);
+    if (!outputs || !outputs[0]) {
+        throw Exception(__FILE__, __LINE__, "No JACK audio output ports available for jack_auto");
     }
-    
-    // Step through each port name
-    for (i = 0; all_ports[i]; ++i) {
 
-        const char* in  = all_ports[i];
-        const char* out = jack_port_name( ports[ch] );
-        
-        Reporter::reportEvent( 2, "Connecting", in, "to", out);
-        
+    for (unsigned int ch = 0; ch < getChannel() && outputs[ch]; ++ch) {
+        const char *in = outputs[ch];
+        const char *out = jack_port_name(ports[ch]);
+        Reporter::reportEvent(2, "Connecting", in, "to", out);
         if (jack_connect(client, in, out)) {
-            throw Exception( __FILE__, __LINE__,
-                            "Failed to jack_connect() ports", in, out);
+            throw Exception(__FILE__, __LINE__, "Failed to jack_connect() ports", in, out);
         }
-    
-        // Found enough ports ?
-        if (++ch >= getChannel()) break;
     }
-    
-    free( all_ports );
-
 }
 
 
@@ -294,7 +282,12 @@ JackDspSource :: open ( void )
     
     // Attempt to automatically connect up our input ports to something ?
     if (auto_connect) {
-        do_auto_connect();
+        try {
+            do_auto_connect();
+        } catch (...) {
+            close();
+            throw;
+        }
     }
     
     return true;

@@ -16,7 +16,7 @@ jobs:
     - uses: actions/checkout@v6
     - run: |
         sudo apt-get update && \
-        sudo apt-get install -y \
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
           libssl-dev openssl \
           ffmpeg \
           libogg-dev \
@@ -29,7 +29,7 @@ jobs:
           libtwolame-dev \
           libasound2-dev \
           libpulse-dev \
-          libjack-dev \
+          jackd2 libjack-jackd2-dev \
           libsamplerate0-dev
     - name: autogen
       run: ./autogen.sh
