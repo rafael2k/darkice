@@ -1,3 +1,10 @@
+Unreleased
+
+    One configure script builds DarkIce and, when available, DarkSnow.
+    Use --disable-darksnow for headless builds. Run darkice --capabilities
+    to list the compiled encoders, inputs and TLS support. DarkSnow uses
+    these settings and displays reconnect attempts independently of logs.
+
 27-12-2026 DarkIce 1.8
 
     Ctrl+C and SIGTERM now let encoders finish their last packets. This

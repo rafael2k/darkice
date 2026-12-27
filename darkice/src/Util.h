@@ -73,6 +73,7 @@ class Util
          */
         static char base64Table[];
         static std::atomic<bool> stopping;
+        static int statusFd;
 
     protected:
 
@@ -123,6 +124,10 @@ class Util
 
 
     public:
+        // Configure once before starting workers. Events must never block audio.
+        static void setStatusFd(int fd);
+        static void status(const char *event, int output = -1) noexcept;
+
         // Signal handlers only set this flag. The capture thread owns shutdown.
         static void requestStop() noexcept {
             stopping.store(true, std::memory_order_relaxed);

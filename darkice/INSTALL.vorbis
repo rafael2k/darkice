@@ -10,7 +10,7 @@ and capture dependencies. In the unpacked DarkIce release directory run
     make
     make check
 
-For Git, use ./autogen.sh --with-vorbis in the darkice directory instead
+For Git, use ./autogen.sh --with-vorbis at the repository root instead
 of the configure command. For libraries under a custom prefix, include
 the directory containing their .pc files in PKG_CONFIG_PATH.
 

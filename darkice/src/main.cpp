@@ -49,6 +49,8 @@
 #endif
 
 #include <cerrno>
+#include <cstring>
+#include <climits>
 #include <iostream>
 #include <fstream>
 
@@ -101,6 +103,61 @@ static void stopHandler(int)
 
 /* =============================================================  module code */
 
+// A GLib key file. Keep this query independent of audio hardware, profiles
+// and the human-readable banner so frontends can probe an installed binary.
+static void showCapabilities()
+{
+    std::cout << "[darkice]\nprotocol=1\nversion=" VERSION "\nformats="
+#ifdef HAVE_LAME_LIB
+        "mp3;"
+#endif
+#ifdef HAVE_VORBIS_LIB
+        "vorbis;"
+#endif
+#ifdef HAVE_OPUS_LIB
+        "opus;"
+#endif
+#ifdef HAVE_FLAC_LIB
+        "flac;"
+#endif
+#ifdef HAVE_FAAC_LIB
+        "aac;"
+#endif
+#ifdef HAVE_FDKAAC_LIB
+        "aacp;"
+#endif
+#ifdef HAVE_FDKXHEAAC_LIB
+        "xaac;"
+#endif
+#ifdef HAVE_TWOLAME_LIB
+        "mp2;"
+#endif
+        "\ninputs="
+#ifdef SUPPORT_ALSA_DSP
+        "alsa;"
+#endif
+#ifdef SUPPORT_PULSEAUDIO_DSP
+        "pulseaudio;"
+#endif
+#ifdef SUPPORT_JACK_DSP
+        "jack;"
+#endif
+#ifdef SUPPORT_OSS_DSP
+        "oss;"
+#endif
+#ifdef SUPPORT_SOLARIS_DSP
+        "solaris;"
+#endif
+#ifdef SUPPORT_SERIAL_ULAW
+        "serial;"
+#endif
+#ifdef HAVE_OPENSSL
+        "\ntls=true\n";
+#else
+        "\ntls=false\n";
+#endif
+}
+
 /*------------------------------------------------------------------------------
  *  Program entry point
  *----------------------------------------------------------------------------*/
@@ -109,6 +166,10 @@ main (
     int     argc,
     char  * argv[] )
 {
+    if (argc == 2 && !std::strcmp(argv[1], "--capabilities")) {
+        showCapabilities();
+        return 0;
+    }
     int     res = -1;
 
     std::cout << "DarkIce " << VERSION
@@ -131,13 +192,23 @@ main (
         const char    * configFileName = DEFAULT_CONFIG_FILE;
         unsigned int    verbosity      = 1;
         int             i;
-        const char      opts[] = "hc:v:";
+        const char      opts[] = "hc:v:s:";
 
         while ( (i = getopt( argc, argv, opts)) != -1 ) {
             switch ( i ) {
                 case 'c':
                     configFileName = optarg;
                     break;
+
+                case 's': {
+                    char *end = nullptr;
+                    errno = 0;
+                    long fd = strtol(optarg, &end, 10);
+                    if (errno || *end || fd < 3 || fd > INT_MAX)
+                        throw Exception(__FILE__, __LINE__, "invalid status descriptor");
+                    Util::setStatusFd(static_cast<int>(fd));
+                    break;
+                }
 
                 case 'v':
                     verbosity = Util::strToL( optarg);
@@ -191,7 +262,7 @@ static void
 showUsage (     std::ostream      & os )
 {
     os
-    << "usage: darkice [-v n] -c config.file"
+    << "usage: darkice [-v n] [-s fd] -c config.file"
     << std::endl
     << std::endl
     << "options:"
@@ -202,6 +273,8 @@ showUsage (     std::ostream      & os )
     << std::endl
     << "   -v n               verbosity level (0 = silent, 10 = loud)"
     << std::endl
+    << "   -s fd              send status events to an inherited pipe (fd >= 3)" << std::endl
+    << "   --capabilities     print machine-readable build features and exit" << std::endl
     << "   -h                 print this message and exit"
     << std::endl
     << std::endl;

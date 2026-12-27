@@ -17,10 +17,12 @@
  */
 
 #include "global.h"
+#include "backend.h"
 #include "config_files.h"
 #include "interface.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <glib-unix.h>
 #include <signal.h>
 #include <string.h>
@@ -32,7 +34,8 @@
 
 static GPid child;
 static int output_fd = -1;
-static guint output_watch, stop_timer;
+static guint output_watch, stop_timer, status_watch;
+static gboolean input_retry, output_retry;
 static gboolean quitting, stopping, asking;
 static GString *pending;
 
@@ -103,7 +106,30 @@ static gboolean read_output(gint fd, GIOCondition condition, gpointer data) {
   return G_SOURCE_REMOVE;
 }
 
+// DarkSnow generates one output (index 0). Do not interpret diagnostics as
+// events: those are free-form text, and can contain user-controlled strings.
+static gboolean read_status(GIOChannel *pipe, GIOCondition condition, gpointer data) {
+  g_autofree char *line = NULL;
+  GIOStatus result = g_io_channel_read_line(pipe, &line, NULL, NULL, NULL);
+  if (result == G_IO_STATUS_AGAIN) return G_SOURCE_CONTINUE;
+  if (result != G_IO_STATUS_NORMAL) {
+    status_watch = 0;
+    return G_SOURCE_REMOVE;
+  }
+  if (stopping) return G_SOURCE_CONTINUE;
+  if (!strcmp(line, "input-retrying\n")) input_retry = TRUE;
+  else if (!strcmp(line, "input-ready\n")) input_retry = FALSE;
+  else if (!strcmp(line, "output-retrying 0\n")) output_retry = TRUE;
+  else if (!strcmp(line, "output-ready 0\n")) output_retry = FALSE;
+  else if (strcmp(line, "ready\n")) return G_SOURCE_CONTINUE;
+  gtk_label_set_text(GTK_LABEL(label_status),
+      input_retry ? gettext("Reconnecting audio input…") :
+      output_retry ? gettext("Reconnecting output…") : gettext("Streaming Status: Started"));
+  return G_SOURCE_CONTINUE;
+}
+
 static void child_exited(GPid pid, gint status, gpointer data) {
+  g_clear_handle_id(&status_watch, g_source_remove);
   gboolean stopped = stopping;
   stopping = FALSE;
   if (stop_timer) {
@@ -160,22 +186,42 @@ void dark_start(GtkWidget *widget, gpointer data) {
     return;
   }
 
-  char *argv[] = {"darkice", "-v", (char *)verbosity, "-c", darkice_cfg, NULL};
-  if (!g_spawn_async_with_pipes(NULL, argv, NULL,
-          G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, setup_child, NULL,
-          &child, NULL, &output_fd, NULL, &error)) {
+  int events[2] = {-1, -1};
+  const int status_fd = 3;
+  const char *argv[] = {backend.path, "-v", verbosity, "-c", darkice_cfg,
+                        backend.version ? "-s" : NULL, "3", NULL};
+  if (backend.version && !g_unix_open_pipe(events, FD_CLOEXEC, &error)) {
     dark_error(error->message);
     return;
   }
+  gboolean started = g_spawn_async_with_pipes_and_fds(NULL, argv, NULL,
+      G_SPAWN_DO_NOT_REAP_CHILD, setup_child, NULL, -1, -1, -1,
+      &events[1], &status_fd, backend.version ? 1 : 0,
+      &child, NULL, &output_fd, NULL, &error);
+  if (events[1] >= 0) close(events[1]);
+  if (!started) {
+    if (events[0] >= 0) close(events[0]);
+    dark_error(error->message);
+    return;
+  }
+  if (backend.version) {
+    input_retry = output_retry = FALSE;
+    g_autoptr(GIOChannel) pipe = g_io_channel_unix_new(events[0]);
+    g_io_channel_set_close_on_unref(pipe, TRUE);
+    g_io_channel_set_encoding(pipe, NULL, NULL);
+    g_io_channel_set_flags(pipe, G_IO_FLAG_NONBLOCK, NULL);
+    status_watch = g_io_add_watch(pipe, G_IO_IN | G_IO_HUP | G_IO_ERR, read_status, NULL);
+  }
 
-  g_autofree char *command = g_strjoinv(" ", argv);
+  g_autofree char *command = g_strjoinv(" ", (char **)argv);
   append_log(command);
   append_log("\n");
   pending = g_string_new(NULL);
   g_child_watch_add(child, child_exited, NULL);
   gtk_widget_set_sensitive(button_start, FALSE);
   gtk_widget_set_sensitive(button_stop, TRUE);
-  gtk_label_set_text(GTK_LABEL(label_status), gettext("Streaming Status: Started"));
+  gtk_label_set_text(GTK_LABEL(label_status), backend.version ?
+      gettext("Starting DarkIce…") : gettext("Streaming Status: Started"));
   if (!g_unix_set_fd_nonblocking(output_fd, TRUE, &error)) {
     close(output_fd);
     output_fd = -1;

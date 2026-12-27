@@ -17,6 +17,7 @@
  */
 
 #include "global.h"
+#include "backend.h"
 #include "config_files.h"
 #include "interface.h"
 #include "tooltips.h"
@@ -114,7 +115,7 @@ static void about(GSimpleAction *action, GVariant *parameter, gpointer data) {
       "/org/darkice/darksnow/icons/32x32/apps/darksnow.png");
   gtk_show_about_dialog(GTK_WINDOW(window),
       "program-name", "DarkSnow",
-      "version", VERSION,
+      "version", DARKSNOW_VERSION,
       "copyright", "Copyright © 2004–2027 Rafael Diniz",
       "logo", icon,
       "comments", gettext("Stream live audio or record to a file with DarkIce."),
@@ -228,10 +229,23 @@ static void update_destination(GtkWidget *widget, gpointer data) {
                                  file ? gettext("Recording filename") : gettext("Optional"));
 }
 
+static void add_options(GString *list, const char *options) {
+  if (list->len) g_string_append_c(list, '|');
+  g_string_append(list, options);
+}
+
+static GtkWidget *choices(GtkWidget *grid, int row, const char *title, GString *options) {
+  g_autofree char *first = g_strndup(options->str, strcspn(options->str, "|"));
+  return field(grid, row, title, first, options->str);
+}
+
 static void create_form(GtkWidget *notebook) {
   GtkWidget *server = page(notebook, gettext("Server Options"));
-  combo_icecast = field(server, 0, gettext("Streaming Destination: "), "Icecast 2",
-                        "Icecast 2|Icecast 2 (TLS)|Icecast 1|Shoutcast|File");
+  g_autoptr(GString) destinations = g_string_new("Icecast 2");
+  if (!backend.version || backend.tls) add_options(destinations, "Icecast 2 (TLS)");
+  if (backend_format("mp3")) add_options(destinations, "Icecast 1|Shoutcast");
+  add_options(destinations, "File");
+  combo_icecast = choices(server, 0, gettext("Streaming Destination: "), destinations);
   entry_server = field(server, 1, gettext("Server: "), "", NULL);
   gtk_entry_set_placeholder_text(GTK_ENTRY(entry_server), "localhost");
   entry_port = field(server, 2, gettext("Port: "), "8000", NULL);
@@ -251,14 +265,26 @@ static void create_form(GtkWidget *notebook) {
   gtk_grid_attach(GTK_GRID(server), checkbutton_adddate, 0, 8, 2, 1);
 
   GtkWidget *audio = page(notebook, gettext("Audio Options"));
-  combo_device = field(audio, 0, gettext("Input device: "), "default",
-      "default|pulseaudio|jack|jack_auto|hw:0,0|hw:0,1|hw:0,2|hw:1,0|hw:1,1|hw:1,2|/dev/dsp|/dev/dsp0|/dev/dsp1|/dev/dsp2|/dev/dsp3");
+  g_autoptr(GString) devices = g_string_new(NULL);
+  if (backend_input("alsa")) add_options(devices, "default");
+  if (backend_input("pulseaudio")) add_options(devices, "pulseaudio");
+  if (backend_input("jack")) add_options(devices, "jack|jack_auto");
+  if (backend_input("alsa")) add_options(devices, "hw:0,0|hw:0,1|hw:0,2|hw:1,0|hw:1,1|hw:1,2");
+  if (backend_input("oss")) add_options(devices, "/dev/dsp|/dev/dsp0|/dev/dsp1|/dev/dsp2|/dev/dsp3");
+  if (backend_input("solaris") && backend.version) add_options(devices, "/dev/audio");
+  combo_device = choices(audio, 0, gettext("Input device: "), devices);
   combo_samplerate = field(audio, 1, gettext("Sample rate (Hz): "), "48000",
       "8000|11025|16000|22050|24000|32000|44100|48000|96000");
   combo_bitspersample = field(audio, 2, gettext("Bits per sample: "), "16", "16|24|24 (S24_LE)|24 (S24_3LE)|8");
   combo_channel = field(audio, 3, gettext("Number of channels: "), "1 - Mono", "1 - Mono|2 - Stereo");
-  combo_format = field(audio, 4, gettext("Format: "), "ogg/vorbis",
-      "mp3|ogg/vorbis|ogg/opus|ogg/flac|aac|aacp|xaac|mp2");
+  const char *formats[] = {"ogg/vorbis", "ogg/opus", "mp3", "ogg/flac", "aac", "aacp", "xaac", "mp2"};
+  g_autoptr(GString) available = g_string_new(NULL);
+  for (guint i = 0; i < G_N_ELEMENTS(formats); i++) {
+    const char *name = formats[i];
+    if (backend_format(g_str_has_prefix(name, "ogg/") ? name + 4 : name))
+      add_options(available, name);
+  }
+  combo_format = choices(audio, 4, gettext("Format: "), available);
   g_autofree char *modes = g_strjoin("|", gettext("Constant"), gettext("Average"),
                                      gettext("Variable"), NULL);
   combo_bitratemode = field(audio, 5, gettext("Bitrate mode: "), gettext("Constant"), modes);
@@ -287,9 +313,12 @@ static GtkWidget *action_button(GtkWidget *box, const char *title, GCallback cal
   return button;
 }
 
-static void activate(GtkApplication *app, gpointer data) {
+static void create_window(GObject *source, GAsyncResult *result, gpointer data) {
+  GtkApplication *app = data;
+  backend_finish(G_SUBPROCESS(source), result);
   window = gtk_application_window_new(app);
-  gtk_window_set_title(GTK_WINDOW(window), "DarkSnow");
+  g_autofree char *title = backend.version ? g_strdup_printf("DarkSnow — DarkIce %s", backend.version) : NULL;
+  gtk_window_set_title(GTK_WINDOW(window), title ? title : "DarkSnow");
   gtk_window_set_icon_name(GTK_WINDOW(window), "darksnow");
   gtk_window_set_default_size(GTK_WINDOW(window), 550, -1);
   g_signal_connect(window, "close-request", G_CALLBACK(main_quit), NULL);
@@ -344,21 +373,38 @@ static void activate(GtkApplication *app, gpointer data) {
              !darksnow_config_load(darksnow_cfg, &error)) {
     dark_error(error->message);
   }
-  g_autofree char *program = g_find_program_in_path("darkice");
-  if (!program) dark_error(gettext("DarkIce is missing from PATH. Install it before starting a stream."));
+  if (!backend.path) {
+    gtk_widget_set_sensitive(button_start, FALSE);
+    dark_error(gettext("DarkIce was not found. Check DARKICE_BIN or PATH."));
+  } else {
+    gtk_widget_set_tooltip_text(button_start, backend.path);
+  }
   gtk_window_present(GTK_WINDOW(window));
+  g_application_release(G_APPLICATION(app));
 }
 
-int main(int argc, char **argv) {
+static void activate(GtkApplication *app, gpointer data) {
+  g_application_hold(G_APPLICATION(app));
+  backend_probe(data, create_window, app);
+}
+
+int darksnow_main(int argc, char **argv) {
   setlocale(LC_ALL, "");
-  bindtextdomain("darksnow", INTLPREFIX "/share/locale");
+  bindtextdomain("darksnow", LOCALEDIR);
   bind_textdomain_codeset("darksnow", "UTF-8");
   textdomain("darksnow");
   g_set_application_name("DarkSnow");
   g_autoptr(GtkApplication) app = gtk_application_new("org.darkice.darksnow", G_APPLICATION_NON_UNIQUE);
-  g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);
+  g_signal_connect(app, "activate", G_CALLBACK(activate), argv[0]);
   int result = g_application_run(G_APPLICATION(app), argc, argv);
+  backend_clear();
   g_free(darkice_cfg);
   g_free(darksnow_cfg);
   return result;
 }
+
+#ifndef DARKSNOW_TEST
+int main(int argc, char **argv) {
+  return darksnow_main(argc, argv);
+}
+#endif

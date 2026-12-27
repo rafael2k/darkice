@@ -19,9 +19,13 @@ DarkSnow
 
 https://github.com/rafael2k/darkice#darksnow
 
-DarkSnow is a GTK 4 desktop interface for DarkIce. It starts the darkice
-executable on your PATH. Run both as the user who owns the audio session.
-The available devices and encoders depend on how DarkIce was built.
+DarkSnow is a GTK 4 desktop interface for DarkIce. Run both as the user
+who owns the audio session. Set DARKICE_BIN to select an executable.
+Otherwise DarkSnow looks next to itself, in the combined build tree and
+then on PATH. Hover over Start Streaming to check the selected path.
+With current DarkIce, the window title shows the encoder version and
+the menus reflect the compiled codecs, inputs and TLS support. Older
+versions still work with editable presets and basic process status.
 
 Icecast 2 (TLS), the 24-bit input choices and Ogg FLAC file recording
 require DarkSnow 0.8.1 and DarkIce 1.8 or later.
@@ -29,20 +33,17 @@ require DarkSnow 0.8.1 and DarkIce 1.8 or later.
 Build and run
 -------------
 
-Install a C compiler, make, pkg-config, GTK 4 development files (4.10 or
-newer), GLib with glib-compile-resources, gettext and DarkIce. On Debian
-13 or Ubuntu 24.04, install libgtk-4-dev for the GTK headers.
-In an unpacked darksnow-VERSION.tar.gz release directory, run
+From the repository root, install the DarkIce build dependencies plus
+GTK 4.10+, GLib 2.68+, glib-compile-resources and gettext. On Debian 13
+or Ubuntu 24.04, install libgtk-4-dev and gettext for the GUI.
 
-    ./configure
+    ./autogen.sh --enable-darksnow --with-alsa --with-opus
     make
-    ./darksnow
+    ./darkice-gui/darksnow
 
-For Git or GitHub's automatic source archives, install Autoconf and
-Automake and run ./autogen.sh in darkice-gui instead of ./configure.
-If you also built DarkIce from Git, run from darkice-gui with
-
-    PATH="$PWD/../darkice/src:$PATH" ./darksnow
+Use ./configure in place of ./autogen.sh in a darkice-suite release
+archive. To build just the GUI for an installed DarkIce, configure with
+--disable-darkice --enable-darksnow and omit the audio library options.
 
 Use make check with Xvfb and xauth for headless tests and make distcheck
 to test a source archive. The default installation prefix is /usr/local.
@@ -72,8 +73,9 @@ Shoutcast, DarkSnow uses MP3.
 
 Set the station name under Streaming Description. Clear Local Dump File
 unless you want a copy of the encoded stream. Start Streaming launches
-DarkIce. Show Details displays the log. The status tracks the local
-process, so check the listener URL in a player to confirm playback.
+DarkIce. Show Details displays the log. With current DarkIce, the status
+shows startup and reconnection even at verbosity zero. Check the
+listener URL in a player to confirm playback.
 
 For JACK, use jack_auto to connect automatically or jack to connect
 manually. Match the JACK rate and use 16 bits. For PulseAudio, choose
@@ -113,8 +115,8 @@ Download releases at https://github.com/rafael2k/darkice/releases
 Report problems at https://github.com/rafael2k/darkice/issues with the
 versions and logs. Remove credentials before posting.
 
-For Slackware, configure with --prefix=/usr. The make make_pkg,
-make install_pkg and make upgrade_pkg targets use Slackware package tools.
+For Slackware, configure with --prefix=/usr. Run make -C darkice-gui
+with the make_pkg, install_pkg or upgrade_pkg target.
 
 _The Revolution will be Streamed_
 Get off the internet, I'll see you in the streets!

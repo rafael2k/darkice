@@ -251,6 +251,7 @@ MultiThreadedConnector :: sinkThread(int ixSink)
                 sink->write(dataBuffer, dataSize);
         } catch (const Exception &e) {
             reportEvent(1, "Output failed", ixSink, e.getDescription());
+            if (reconnect) Util::status("output-retrying", ixSink);
             worker.accepting = false;
             if (!reconnect) running = false;
         }
@@ -283,6 +284,7 @@ MultiThreadedConnector :: sinkThread(int ixSink)
             pthread_mutex_lock(&mutexProduce);
             worker.accepting = opened;
             if (opened) {
+                Util::status("output-ready", ixSink);
                 reportEvent(1, "Output reconnected", ixSink);
                 pthread_cond_broadcast(&condProduce);
             }

@@ -4,11 +4,11 @@ DarkIce frequently asked questions
 Where is configure?
 -------------------
 
-Get darkice-VERSION.tar.gz or darksnow-VERSION.tar.gz from the assets at
-https://github.com/rafael2k/darkice/releases. Each builds independently
-with ./configure and make. GitHub's automatic source archives contain a
-snapshot of both projects. For those or a Git checkout, install Autoconf,
-Automake and Libtool and run ./autogen.sh in the project subdirectory.
+Download the project archive from the release assets at
+https://github.com/rafael2k/darkice/releases. Run ./configure and make
+in the unpacked directory. The 1.8 release has separate archives.
+For current Git, install Autoconf, Automake and pkg-config and run
+./autogen.sh at the repository root. Add --disable-darksnow for servers.
 See README for the development libraries.
 
 Which settings need a newer build?
@@ -16,8 +16,10 @@ Which settings need a newer build?
 
 DarkIce 1.7 introduced xHE-AAC. Use DarkIce 1.8 for Icecast 2 TLS,
 24-bit ALSA capture, Ogg FLAC file output and the recovery changes
-described here. When using DarkSnow, check which darkice executable
-is on PATH. The menu can offer encoders missing from your local build.
+described here. When using DarkSnow, hover over Start Streaming to see
+the selected executable. Set DARKICE_BIN to override it. DarkSnow uses
+--capabilities to filter choices when supported. With older versions
+the menu can include encoders missing from your build.
 
 How do I stop a continuous recording?
 ---------------------------------------

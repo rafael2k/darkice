@@ -300,6 +300,7 @@ AlsaDspSource :: read (    void          * buf,
 
         // Reopen only after a previously working input disappears. Keep
         // encoders open across the gap and retry the original device name.
+        Util::status("input-retrying");
         reportEvent(1, "ALSA input disconnected, retrying", pcmName);
         do {
             Util::sleep(1L, 0L);
@@ -311,6 +312,7 @@ AlsaDspSource :: read (    void          * buf,
             }
         } while (!Util::stopRequested());
         if (Util::stopRequested()) return 0;
+        Util::status("input-ready");
         reportEvent(1, "ALSA input restored", pcmName);
     }
 }

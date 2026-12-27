@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise source login, forced disconnects and retries on loopback."""
 import base64
+import configparser
 import os
 from pathlib import Path
 import shutil
@@ -11,6 +12,16 @@ import tempfile
 import threading
 
 
+def capabilities():
+    info = configparser.ConfigParser()
+    info.read_string(subprocess.check_output(['./darkice', '--capabilities'], text=True, timeout=5))
+    features = info['darkice']
+    assert features.getint('protocol') == 1 and features['version']
+    assert 'alsa' in features['inputs'].split(';')
+    assert 'opus' in features['formats'].split(';')
+    assert features.getboolean('tls') == ('#define HAVE_OPENSSL 1' in Path('config.h').read_text())
+
+
 def listen():
     server = socket.socket()
     server.bind(('127.0.0.1', 0))
@@ -19,7 +30,8 @@ def listen():
     return server
 
 
-def start(server, retry, extra='', host='127.0.0.1', destination='icecast2', codec='opus', stdin=None):
+def start(server, retry, extra='', host='127.0.0.1', destination='icecast2', codec='opus', stdin=None,
+          status_fd=None):
     cfg = root / 'darkice.cfg'
     mount = '' if destination == 'shoutcast' else f'mountPoint = test.{codec}  # password follows'
     cfg.write_text(f'''# Keep the password private
@@ -44,8 +56,11 @@ port = {server.getsockname()[1]}
 password = test#123-long-secret
 localDumpFile = {root}/dump.ogg
 {extra}''')
-    return subprocess.Popen(['./darkice', '-c', cfg], stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, stdin=stdin,
+    status = [] if status_fd is None else ['-s', str(status_fd)]
+    return subprocess.Popen(['./darkice', *status, '-c', cfg],
+                            pass_fds=() if status_fd is None else (status_fd,),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, stdin=stdin,
                             env=dict(os.environ, ALSA_CONFIG_PATH=str(alsa)))
 
 
@@ -85,12 +100,12 @@ def accept(server):
     return conn
 
 
-def start_interrupted(server, retry, extra='', codec='opus'):
+def start_interrupted(server, retry, extra='', codec='opus', status_fd=None):
     # ALSA's null source can finish the entire run before the test server
     # gets scheduled. Feed only the first second until the TCP reset.
     read_fd, write_fd = os.pipe()
     with os.fdopen(read_fd, 'rb') as source:
-        proc = start(server, retry, extra, codec=codec, stdin=source)
+        proc = start(server, retry, extra, codec=codec, stdin=source, status_fd=status_fd)
     resume = threading.Event()
 
     def feed():
@@ -108,8 +123,10 @@ def start_interrupted(server, retry, extra='', codec='opus'):
 
 
 def reconnect(retry, codec='opus'):
-    with listen() as server:
-        proc, resume = start_interrupted(server, retry, codec=codec)
+    reader, writer = os.pipe()
+    with listen() as server, os.fdopen(reader) as events:
+        with os.fdopen(writer, 'wb') as status:
+            proc, resume = start_interrupted(server, retry, codec=codec, status_fd=status.fileno())
         try:
             with accept(server) as conn:
                 login(conn, codec=codec)
@@ -126,6 +143,8 @@ def reconnect(retry, codec='opus'):
             print(log)
             if retry == 'yes':
                 assert proc.returncode == 0 and 'Output reconnected' in log, log
+                assert events.read().splitlines()[:3] == [
+                    'ready', 'output-retrying 0', 'output-ready 0']
                 dump = (root / 'dump.ogg').read_bytes()
                 assert dump.startswith(first) and dump.endswith(last)
                 if codec == 'opus':
@@ -226,6 +245,7 @@ def test_tls():
                 proc.wait()
 
 
+capabilities()
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     alsa = root / 'asound.conf'
@@ -242,12 +262,16 @@ with tempfile.TemporaryDirectory() as tmp:
         reconnect('yes', 'mp2')
 
     # Stop while the only output is offline and capture is waiting for it.
-    with listen() as server:
-        proc, resume = start_interrupted(server, 'yes')
+    reader, writer = os.pipe()
+    with listen() as server, os.fdopen(reader) as events:
+        with os.fdopen(writer, 'wb') as status:
+            proc, resume = start_interrupted(server, 'yes', status_fd=status.fileno())
         try:
             with accept(server) as conn:
                 login(conn)
                 audio(conn, end=False)
+                # Detaching the GUI must not kill the encoder on its next update.
+                events.close()
                 conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
             resume.set()
             with accept(server) as conn:

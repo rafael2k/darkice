@@ -1,5 +1,6 @@
 /* DarkSnow GTK regression tests. Distributed under the same license as DarkSnow. */
 #include "global.h"
+#include "backend.h"
 #include "config_files.h"
 #include "interface.h"
 
@@ -45,6 +46,8 @@ static void wait_for_stop(void) {
 }
 
 static gboolean exercise(gpointer unused) {
+  if (!window) return G_SOURCE_CONTINUE;
+  g_assert_null(backend.version);  /* Legacy executable without --capabilities. */
   /* Exercise the window action and bundled logo before make install. */
   GtkIconTheme *theme = gtk_icon_theme_get_for_display(gtk_widget_get_display(window));
   g_assert_true(gtk_icon_theme_has_icon(theme, gtk_window_get_icon_name(GTK_WINDOW(window))));
@@ -56,7 +59,7 @@ static gboolean exercise(gpointer unused) {
     if (!GTK_IS_ABOUT_DIALOG(dialog)) continue;
     GtkAboutDialog *about = GTK_ABOUT_DIALOG(dialog);
     g_assert_true(GDK_IS_TEXTURE(gtk_about_dialog_get_logo(about)));
-    g_assert_cmpstr(gtk_about_dialog_get_version(about), ==, VERSION);
+    g_assert_cmpstr(gtk_about_dialog_get_version(about), ==, DARKSNOW_VERSION);
     g_assert_cmpstr(gtk_about_dialog_get_copyright(about), ==, "Copyright © 2004–2027 Rafael Diniz");
     g_assert_cmpstr(gtk_about_dialog_get_website(about), ==,
                     "https://github.com/rafael2k/darkice#darksnow");
@@ -183,15 +186,85 @@ static gboolean exercise(gpointer unused) {
   return G_SOURCE_REMOVE;
 }
 
+// Exercise the real child process and its private status pipe with log
+// verbosity zero. No sound card, network service or installed DarkIce needed.
+static gboolean combined(gpointer unused) {
+  if (!window) return G_SOURCE_CONTINUE;
+  g_assert_nonnull(backend.version);
+  g_assert_true(backend_input("alsa"));
+  g_assert_true(backend_format("opus"));
+  g_autofree char *expected = g_canonicalize_filename("../darkice/src/darkice", NULL);
+  g_assert_cmpstr(backend.path, ==, expected);
+  g_autofree char *out = g_build_filename(g_get_home_dir(), "radio.ogg", NULL);
+  preset(combo_icecast, "File");
+  set(entry_localdump, out);
+  set(combo_device, "synth");
+  set(combo_buffersize, "1");
+  set(combo_verbosity, "0");
+  preset(combo_format, "ogg/opus");
+  g_signal_emit_by_name(button_start, "clicked");
+  g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(label_status)), ==, "Starting DarkIce…");
+  gint64 deadline = g_get_monotonic_time() + 10 * G_TIME_SPAN_SECOND;
+  GStatBuf st;
+  gboolean ready = FALSE;
+  while (g_get_monotonic_time() < deadline && !gtk_widget_get_sensitive(button_start)) {
+    g_main_context_iteration(NULL, FALSE);
+    if (!strcmp(gtk_label_get_text(GTK_LABEL(label_status)), "Streaming Status: Started") &&
+        !g_stat(out, &st) && st.st_size > 4096) {
+      ready = TRUE;
+      break;
+    }
+    g_usleep(1000);
+  }
+  g_signal_emit_by_name(button_stop, "clicked");
+  wait_for_stop();
+  g_assert_true(ready);
+  g_autofree char *ogg = NULL;
+  gsize size = 0;
+  g_assert_true(g_file_get_contents(out, &ogg, &size, NULL));
+  g_assert_cmpmem(ogg, 4, "OggS", 4);
+  g_assert_cmpmem(ogg + 28, 8, "OpusHead", 8);
+  gsize offset = 0;
+  while (offset < size) {
+    g_assert_true(offset + 27 <= size);
+    const guint8 *page = (const guint8 *)ogg + offset;
+    g_assert_cmpmem(page, 4, "OggS", 4);
+    offset += 27 + page[26];
+    g_assert_true(offset <= size);
+    for (int i = 0; i < page[26]; i++) offset += page[27 + i];
+    g_assert_true(offset <= size);
+    if (offset == size) g_assert_true(page[5] & 4);
+  }
+  g_remove(out);
+  g_remove(darksnow_cfg);
+  g_remove(darkice_cfg);
+  gtk_window_close(GTK_WINDOW(window));
+  return G_SOURCE_REMOVE;
+}
+
 int main(int argc, char **argv) {
   g_autofree char *dir = g_dir_make_tmp("darksnow-XXXXXX", NULL);
   g_assert_nonnull(dir);
   g_autofree char *home = g_build_filename(dir, "a long home directory for testing DarkSnow with spaces and UTF-8 rádio", NULL);
   g_autofree char *config_dir = g_build_filename(home, ".darksnow", NULL);
   g_setenv("HOME", home, TRUE);
-  g_setenv("PATH", dir, TRUE);
   g_setenv("LC_ALL", "C.UTF-8", TRUE);
+  if (argc == 2 && !strcmp(argv[1], "--combined")) {
+    g_autofree char *alsa = g_build_filename(dir, "asound.conf", NULL);
+    g_assert_true(g_file_set_contents(alsa, "pcm.synth { type null }\n", -1, NULL));
+    g_setenv("ALSA_CONFIG_PATH", alsa, TRUE);
+    g_idle_add(combined, NULL);
+    argv[1] = NULL;
+    int result = darksnow_main(1, argv);
+    g_remove(alsa);
+    g_rmdir(config_dir);
+    g_rmdir(home);
+    g_rmdir(dir);
+    return result;
+  }
+  g_setenv("PATH", dir, TRUE);
   program = g_build_filename(dir, "darkice", NULL);
+  g_setenv("DARKICE_BIN", program, TRUE);
   const char *stub =
       "#!/bin/sh\n"
       "[ \"$#\" = 4 ] && [ \"$1\" = -v ] && [ \"$3\" = -c ] && "

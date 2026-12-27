@@ -17,6 +17,7 @@
  */
 
 #include "global.h"
+#include "backend.h"
 #include "config_files.h"
 #include <string.h>
 
@@ -137,6 +138,7 @@ gboolean darkice_config_store(GError **error) {
   const char *pub = field_text(combo_public);
   const char *section;
 
+  const char *server = field_text(entry_server);
   gboolean tls = !strcmp(dest, "Icecast 2 (TLS)");
   if (tls || !strcmp(dest, "Icecast 2")) section = "icecast2";
   else if (!strcmp(dest, "Icecast 1")) section = "icecast";
@@ -150,6 +152,10 @@ gboolean darkice_config_store(GError **error) {
   if (!strcmp(format, "ogg/flac")) format = "flac";
   if (!strcmp(format, "xheaac")) format = "xaac";
   gboolean use_format = !strcmp(section, "icecast2") || !strcmp(section, "file");
+  if (!backend_format(use_format ? format : "mp3"))
+    return invalid(error, gettext("The selected encoder is unavailable in this DarkIce build."));
+  if (backend.version && !backend.tls && (tls || (!strcmp(dest, "Icecast 2") && g_str_has_prefix(server, "tls://"))))
+    return invalid(error, gettext("This DarkIce build does not support TLS."));
   const char *bits = field_text(combo_bitspersample);
   const char *layout = NULL;
   if (!strcmp(bits, "24 (S24_LE)")) layout = "S24_LE";
@@ -191,7 +197,6 @@ gboolean darkice_config_store(GError **error) {
         (!*mount && strcmp(dest, "Shoutcast")))
       return invalid(error, gettext("Enter the server, port and mount point."));
     gboolean is_public = !strcmp(pub, "yes") || !strcmp(pub, gettext("yes")) || !strcmp(pub, "sim");
-    const char *server = field_text(entry_server);
     const char *prefix = tls && !g_str_has_prefix(server, "tls://") ? "tls://" : "";
     g_string_append_printf(cfg, "server = %s%s\nport = %s\npassword = %s\nmountPoint = %s\n"
                            "name = %s\ndescription = %s\nurl = %s\ngenre = %s\npublic = %s\n",
