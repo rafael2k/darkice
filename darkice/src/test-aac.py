@@ -3,6 +3,7 @@
 import array
 import math
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -120,7 +121,42 @@ fileName = {path}
         assert ((data[2] & 1) << 2 | data[3] >> 6) == core_channels
         return path
 
+    def check_short_pipe(bitrate, options):
+        # Less than a single AAC frame. All output depends on EOF draining.
+        path = root / 'tail.aac'
+        cfg.write_text(f"""[general]
+duration = 0
+bufferSecs = 1
+realtime = no
+[input]
+device = stdin
+sampleRate = 48000
+bitsPerSample = 16
+channel = 2
+[file-0]
+format = aacp
+bitrateMode = cbr
+bitrate = {bitrate}
+fileName = {path}
+{options}
+""")
+        samples = array.array('h', pcm[:800])
+        if sys.byteorder != 'little':
+            samples.byteswap()
+        subprocess.run(['./darkice', '-c', cfg], input=samples.tobytes(), timeout=10, check=True)
+        assert path.stat().st_size > 7
+        if shutil.which('ffmpeg'):
+            audio = subprocess.check_output(['ffmpeg', '-v', 'error', '-xerror', '-f', 'aac',
+                                             '-i', path, '-f', 's16le', '-'], timeout=10)
+            decoded = array.array('h', audio)
+            if sys.byteorder != 'little':
+                decoded.byteswap()
+            assert max(map(abs, decoded)) > 500, options
+
     if "#define HAVE_FDKAAC_LIB 1" in build:
+        check_short_pipe(128, 'sbr = no')
+        if "#define HAVE_SRC_LIB 1" in build:
+            check_short_pipe(128, 'sbr = no\nsampleRate = 44100')
         full_fdk = run("aacp", 2, 32, allow_fallback=True) is not None
         check_adts("aacp", 32, "sbr = no", 3)
         run("aacp", 2, 32, "sbr = invalid", "sbr must be yes or no")
@@ -132,6 +168,8 @@ fileName = {path}
             run("aacp", 2, 64, "sbr = yes", "does not support SBR")
             run("aacp", 2, 24, "ps = yes", "does not support PS")
         else:
+            check_short_pipe(32, 'sbr = yes')
+            check_short_pipe(24, 'ps = yes')
             check_adts("aacp", 32, "", 6)
             check_adts("aacp", 64, "sbr = yes", 6)
             check_adts("aacp", 24, "ps = no", 6)
