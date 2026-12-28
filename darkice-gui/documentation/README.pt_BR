@@ -92,7 +92,9 @@ ouvintes em um reprodutor para conferir o áudio.
 
 Para JACK, use jack_auto para conectar automaticamente ou jack para
 conectar as portas manualmente. Use a taxa de amostragem do JACK e
-16 bits. Para usar a fonte padrão do PulseAudio, selecione pulseaudio.
+16 bits. A versão atual do DarkIce tenta se reconectar ao JACK quando
+o servidor volta. No modo manual, refaça as conexões das portas.
+Para usar a fonte padrão do PulseAudio, selecione pulseaudio.
 
 Para capturar em 24 bits com ALSA, indique o dispositivo de hardware,
 por exemplo hw:CARD=Audio,DEV=1. Escolha 24 para detecção automática,

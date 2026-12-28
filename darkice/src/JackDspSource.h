@@ -43,6 +43,7 @@
 #include "AudioSource.h"
 
 #if defined( HAVE_JACK_LIB )
+#include <atomic>
 #include <jack/jack.h>
 #include <jack/ringbuffer.h>
 #else
@@ -96,6 +97,12 @@ class JackDspSource : public AudioSource, public virtual Reporter
          *  Automatically connect the jack ports ? (default is to not)
          */
         bool                auto_connect;
+        bool                reconnect = true;
+        std::atomic<bool>   disconnected{false};
+
+        void openClient(bool retry);
+        void connectClient(bool retry);
+        bool waitForFrames();
 
     protected:
 
@@ -210,17 +217,9 @@ class JackDspSource : public AudioSource, public virtual Reporter
             throw Exception( __FILE__, __LINE__, "JackDspSource doesn't assign");
         }
 
-        /**
-         *  Open the JackDspSource.
-         *  This does not put the Jack DSP device into recording mode.
-         *  To start getting samples, call either canRead() or read().
-         *
-         *  @return true if opening was successful, false otherwise
-         *  @exception Exception
-         *  
-         *  @see #canRead
-         *  @see #read
-         */
+        void setReconnect(bool enabled) { reconnect = enabled; }
+
+        /** Register with JACK and activate the processing callback. */
         virtual bool
         open ( void )                                   ;
 
@@ -235,20 +234,8 @@ class JackDspSource : public AudioSource, public virtual Reporter
             return client != NULL;
         }
 
-        /**
-         *  Check if the JackDspSource can be read from.
-         *  Blocks until the specified time for data to be available.
-         *  Puts the Jack DSP device into recording mode.
-         *
-         *  @param sec the maximum seconds to block.
-         *  @param usec micro seconds to block after the full seconds.
-         *  @return true if the JackDspSource is ready to be read from,
-         *          false otherwise.
-         *  @exception Exception
-         */
-        virtual bool
-        canRead (               unsigned int    sec,
-                                unsigned int    usec )  ;
+        // As with ALSA, read() handles temporary capture gaps and shutdown.
+        bool canRead(unsigned int, unsigned int) override { return isOpen(); }
 
         /**
          *  Read from the JackDspSource.

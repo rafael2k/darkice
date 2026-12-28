@@ -146,6 +146,8 @@ gboolean darkice_config_store(GError **error) {
   else if (!strcmp(dest, "File")) section = "file";
   else return invalid(error, gettext("Choose a streaming destination."));
 
+  if (backend.version && backend_input("stdin") && !strcmp(device, "stdin"))
+    return invalid(error, gettext("To pipe audio through stdin, run DarkIce from the command line."));
   if (!mode) return invalid(error, gettext("Choose a bitrate mode."));
   if (!strcmp(format, "ogg/vorbis")) format = "vorbis";
   if (!strcmp(format, "ogg/opus")) format = "opus";

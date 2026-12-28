@@ -132,7 +132,7 @@ static void showCapabilities()
 #ifdef HAVE_TWOLAME_LIB
         "mp2;"
 #endif
-        "\ninputs="
+        "\ninputs=stdin;"
 #ifdef SUPPORT_ALSA_DSP
         "alsa;"
 #endif

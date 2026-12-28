@@ -15,7 +15,8 @@ DarkIce captures one audio input and sends it to one or more Icecast or
 Shoutcast servers or local files. Each destination can use its own encoder.
 Available inputs and encoders depend on the libraries found at build time.
 .PP
-Inputs include ALSA, JACK, PulseAudio, OSS and Solaris audio devices.
+Inputs include ALSA, JACK, PulseAudio, OSS, Solaris audio devices and
+raw PCM on standard input.
 Output formats include MP3, MP2, Ogg Vorbis, Ogg Opus, Ogg FLAC, AAC,
 HE-AAC and xHE-AAC. Icecast 2 sources can use TLS with an OpenSSL build.
 See
@@ -51,7 +52,7 @@ miss events without delaying capture. Watch the process for exit status.
 The input and outputs have opened.
 .TP
 .BR input-retrying ", " input-ready
-DarkIce is reopening the ALSA input or has successfully reopened it.
+DarkIce is reopening an ALSA or JACK input or has successfully reopened it.
 .TP
 .BR "output-retrying N" ", " "output-ready N"
 DarkIce is reconnecting output N or has successfully reconnected it.
@@ -66,6 +67,13 @@ darkice \-v 3 \-c darkice.cfg
 The sample records ten seconds of stereo audio from the default ALSA
 device and replaces test.opus. It requires an Opus-enabled build.
 For continuous streaming, edit a private copy and set duration to 0.
+.PP
+To stream a file at playback speed, set device = stdin, sampleRate = 48000,
+bitsPerSample = 16, channel = 2 and duration = 0 in a separate configuration.
+.PP
+.nf
+ffmpeg \-re \-i input.wav \-ar 48000 \-ac 2 \-f s16le \- | darkice \-c pipe.cfg
+.fi
 .SH SIGNALS
 .TP
 .B SIGINT, SIGTERM

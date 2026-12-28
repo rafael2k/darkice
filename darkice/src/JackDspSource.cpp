@@ -191,13 +191,29 @@ JackDspSource :: do_auto_connect ( void )
 bool
 JackDspSource :: open ( void )                       
 {
-    char         client_name[255];
-    size_t       rb_size;
-    unsigned int c;
-    
-    if ( isOpen() ) {
-        return false;
+    if (isOpen()) return false;
+    openClient(false);
+    return true;
+}
+
+void JackDspSource::openClient(bool retry)
+{
+    disconnected.store(false);
+    try {
+        connectClient(retry);
+    } catch (...) {
+        // A server can come back with the wrong rate or without ports.
+        // Release even a partially registered client before the next retry.
+        close();
+        throw;
     }
+}
+
+void JackDspSource::connectClient(bool retry)
+{
+    char client_name[255];
+    size_t rb_size;
+    unsigned int c;
 
     // Register client with Jack
     if ( jack_client_name != NULL ) {
@@ -206,7 +222,7 @@ JackDspSource :: open ( void )
       snprintf(client_name, 255, "darkice-%d", getpid());
     }
 
-    if ((client = jack_client_open(client_name, (jack_options_t)0, NULL)) == NULL) {
+    if ((client = jack_client_open(client_name, retry ? JackNoStartServer : JackNullOption, NULL)) == NULL) {
         throw Exception( __FILE__, __LINE__, "JACK server not running?");
     }
     Reporter::reportEvent( 1, "Registering as JACK client", client_name);
@@ -280,62 +296,42 @@ JackDspSource :: open ( void )
         throw Exception( __FILE__, __LINE__, "Can't activate client");
     }
     
-    // Attempt to automatically connect up our input ports to something ?
-    if (auto_connect) {
-        try {
-            do_auto_connect();
-        } catch (...) {
-            close();
-            throw;
-        }
-    }
-    
-    return true;
+    if (auto_connect) do_auto_connect();
 }
 
-
-/*------------------------------------------------------------------------------
- *  Check whether read() would return anything
- *----------------------------------------------------------------------------*/
-bool
-JackDspSource :: canRead ( unsigned int   sec,
-                           unsigned int   usec )    
+bool JackDspSource::waitForFrames()
 {
-    const unsigned int max_wait_time  = sec * 1000000;
-    const unsigned int wait_increment = 10000;
-    unsigned int       cur_wait       = 0;
+    while (!Util::stopRequested()) {
+        if (!disconnected.load()) {
+            bool ready = true;
+            for (unsigned int c = 0; c < getChannel(); ++c)
+                if (!jack_ringbuffer_read_space(rb[c])) ready = false;
+            if (ready) return true;
+            Util::sleep(0, 10000000L);
+            continue;
+        }
 
-    if ( !isOpen() ) {
-        return false;
-    }
-
-    while (max_wait_time > cur_wait) {
-        bool canRead = true;
-
-        for (unsigned int c = 0 ; c < getChannel() ; c++) {
-            if (jack_ringbuffer_read_space(rb[c]) <= 0) {
-                canRead = false;
+        close();
+        if (!reconnect)
+            throw Exception(__FILE__, __LINE__, "JACK disconnected and reconnect is disabled");
+        Util::status("input-retrying");
+        reportEvent(1, "JACK disconnected, retrying");
+        while (!Util::stopRequested()) {
+            Util::sleep(1, 0);
+            if (Util::stopRequested()) return false;
+            try {
+                openClient(true);
+                break;
+            } catch (const Exception &e) {
+                reportEvent(2, "JACK reopen failed", e.getDescription());
             }
         }
-
-        if (canRead) {
-            return true;
-        }
-
-        cur_wait += wait_increment;
-        usleep ( wait_increment );
+        if (Util::stopRequested()) return false;
+        Util::status("input-ready");
+        reportEvent(1, "JACK input restored");
     }
-
-    usleep( usec );
-    for (unsigned int c = 0 ; c < getChannel() ; c++) {
-        if (jack_ringbuffer_read_space(rb[c]) <= 0) {
-            return false;
-        }
-    }
-
-    return true;
+    return false;
 }
-
 
 /*------------------------------------------------------------------------------
  *  Read from the audio source
@@ -349,9 +345,7 @@ JackDspSource :: read (   void          * buf,
     short        * output          = (short*) buf;
     unsigned int c, n;
 
-    if ( !isOpen() ) {
-        return 0;
-    }
+    if (!isOpen() || !waitForFrames()) return 0;
 
 
     // Ensure the temporary buffer is big enough
@@ -417,28 +411,15 @@ JackDspSource :: close ( void )
         return;
     }
 
-    // Wait for the process callback before releasing its ports and buffers.
-    jack_deactivate(client);
-    for(i = 0; i < getChannel() && i < 2; i++) {
-        // Close the port for channel
-        if ( ports[i] ) {
-            jack_port_unregister( client, ports[i] );
-            ports[i] = NULL;
-        }
-        
-        // Free up the ring buffer for channel
-        if ( rb[i] ) {
-            jack_ringbuffer_free( rb[i] );
-            rb[i] = NULL;
-        }
+    // Closing unregisters our ports and stops callbacks. Keep the ring
+    // buffers alive until then, including when the server has gone away.
+    jack_client_close(client);
+    client = nullptr;
+    for (i = 0; i < 2; ++i) {
+        ports[i] = nullptr;
+        if (rb[i]) jack_ringbuffer_free(rb[i]);
+        rb[i] = nullptr;
     }
-
-    /* Leave the jack graph */
-    if (client) {
-        jack_client_close(client);
-        client = NULL;
-    }
-
 }
 
 
@@ -482,9 +463,9 @@ JackDspSource :: process_callback( jack_nframes_t nframes, void *arg )
 void
 JackDspSource :: shutdown_callback( void *arg )
 {
-    //JackDspSource* self = (JackDspSource*)arg;
-
-    Reporter::reportEvent( 1, "JackDspSource :: shutdown_callback");
+    // JACK may invoke this like a signal handler. Leave cleanup, diagnostics
+    // and reconnection to the capture thread.
+    static_cast<JackDspSource *>(arg)->disconnected.store(true);
 }
 
 

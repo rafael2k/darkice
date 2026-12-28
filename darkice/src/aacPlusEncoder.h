@@ -83,6 +83,8 @@ class aacPlusEncoder : public AudioEncoder, public virtual Reporter
          *  A flag to indicate if the encoding session is open.
          */
         bool                        aacplusOpen;
+        bool                        hasAudio = false;
+        void drain();
 
         /**
          *  Resample ratio

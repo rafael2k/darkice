@@ -47,6 +47,8 @@ endif
 
 darkice_SOURCES =   AudioEncoder.h\
                     AudioSource.h\
+                    StdinSource.h\
+                    StdinSource.cpp\
                     AudioSource.cpp\
                     BufferedSink.cpp\
                     BufferedSink.h\
@@ -122,7 +124,7 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverterLargeFilter.h\
                         aflibConverterSmallFilter.h
 
-EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py test-stream.py test-stop.py test-jack.py
+EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py test-stream.py test-stop.py test-jack.py test-stdin.py
 check_PROGRAMS = test-buffered test-transfer
 test_transfer_SOURCES = test-transfer.cpp Connector.cpp MultiThreadedConnector.cpp Util.cpp Exception.cpp Reporter.cpp
 test_transfer_CXXFLAGS = $(PTHREAD_CFLAGS)
@@ -133,6 +135,9 @@ TEST_EXTENSIONS = .py
 PY_LOG_COMPILER = $(PYTHON3)
 if TEST_JACK
 TESTS += test-jack.py
+endif
+if TEST_STDIN
+TESTS += test-stdin.py
 endif
 if TEST_STOP
 TESTS += test-stop.py

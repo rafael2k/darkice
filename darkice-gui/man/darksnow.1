@@ -46,7 +46,9 @@ Stop Streaming stops only the process started by this window.
 When quitting, choose Keep streaming to leave that process running.
 .SH AUDIO OPTIONS
 For JACK, match the server rate and select jack_auto for automatic
-connections or jack for manual routing. Use pulseaudio for the default
+connections or jack for manual routing. Current DarkIce retries when
+the JACK server returns at the configured rate. Restore manual routes
+after a restart. Use pulseaudio for the default
 PulseAudio source.
 .PP
 For 24-bit ALSA input, choose 24 to detect the layout or select

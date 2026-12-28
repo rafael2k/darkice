@@ -271,14 +271,20 @@ DarkIce :: init ( const Config      & config )
                                                     sampleRate,
                                                     bitsPerSample,
                                                     channel );
+#ifdef SUPPORT_JACK_DSP
+    if (auto *jack = dynamic_cast<JackDspSource *>(dsp.get()))
+        jack->setReconnect(reconnect);
+#endif
     const char *sampleFormat = cs->get("sampleFormat");
 #ifdef SUPPORT_ALSA_DSP
     if (AlsaDspSource *alsa = dynamic_cast<AlsaDspSource *>(dsp.get())) {
         alsa->configureInput(sampleFormat, reconnect);
     } else
 #endif
-    if (bitsPerSample == 24 || sampleFormat) {
-        throw Exception(__FILE__, __LINE__, "24-bit capture requires ALSA");
+    if (sampleFormat) {
+        throw Exception(__FILE__, __LINE__, "sampleFormat requires ALSA");
+    } else if (bitsPerSample == 24 && !Util::strEq(device, "stdin")) {
+        throw Exception(__FILE__, __LINE__, "24-bit capture requires ALSA or stdin");
     }
     encConnector    = new MultiThreadedConnector( dsp.get(), reconnect );
 

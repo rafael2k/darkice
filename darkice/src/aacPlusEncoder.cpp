@@ -41,6 +41,8 @@
 
 
 #include <memory>
+#include <vector>
+#include <cstring>
 #include "Exception.h"
 #include "Util.h"
 #include "aacPlusEncoder.h"
@@ -216,6 +218,7 @@ aacPlusEncoder :: open ( void )
         resampledOffsetSize = 0;
     }
 
+    hasAudio = false;
     aacplusOpen = true;
     reportEvent(10, "nChannelsAAC", OutChannels);
     reportEvent(10, "sampleRateAAC", getOutSampleRate());
@@ -379,7 +382,50 @@ aacPlusEncoder :: write (  const void    * buf,
         }
     }
 
+    hasAudio = true;
     return processed;
+}
+
+// FDK buffers partial PCM frames and encoder delay. Only end the stream on
+// close, never on a regular sink flush or a temporary gap in capture.
+void aacPlusEncoder::drain()
+{
+    int samples = converter ? resampledOffsetSize * getInChannel() : 0;
+    std::vector<short> tail(samples + 1);
+    if (samples) {
+#ifdef HAVE_SRC_LIB
+        src_float_to_short_array(resampledOffset, tail.data(), samples);
+#else
+        std::memcpy(tail.data(), resampledOffset, samples * sizeof(short));
+#endif
+    }
+
+    std::vector<unsigned char> bytes(maxOutputBytes);
+    int inId = IN_AUDIO_DATA, inSize = samples * sizeof(short), inElement = sizeof(short);
+    int outId = OUT_BITSTREAM_DATA, outSize = maxOutputBytes, outElement = 1;
+    void *pcm = tail.data(), *out = bytes.data();
+    AACENC_BufDesc input = {1, &pcm, &inId, &inSize, &inElement};
+    AACENC_BufDesc output = {1, &out, &outId, &outSize, &outElement};
+    for (unsigned int attempt = 0; attempt < 64; ++attempt) {
+        AACENC_InArgs args = {};
+        args.numInSamples = samples ? samples : -1;
+        AACENC_OutArgs result = {};
+        AACENC_ERROR status = aacEncEncode(encoderHandle, &input, &output, &args, &result);
+        if (status != AACENC_OK && status != AACENC_ENCODE_EOF)
+            throw Exception(__FILE__, __LINE__, "FDK-AAC drain failed", status);
+        if (result.numOutBytes) {
+            unsigned int n = result.numOutBytes;
+            if (sink->write(bytes.data(), n) != n)
+                throw Exception(__FILE__, __LINE__, "short write draining FDK-AAC");
+        }
+        if (status == AACENC_ENCODE_EOF) return;
+        if (samples) {
+            if (result.numInSamples != samples)
+                throw Exception(__FILE__, __LINE__, "incomplete FDK-AAC resampler tail");
+            samples = inSize = 0;
+        }
+    }
+    throw Exception(__FILE__, __LINE__, "FDK-AAC encoder did not drain");
 }
 
 /*------------------------------------------------------------------------------
@@ -402,14 +448,20 @@ aacPlusEncoder :: flush ( void )
 void
 aacPlusEncoder :: close ( void )
 {
-    if ( isOpen() ) {
-        flush();
-
+    if (!isOpen()) return;
+    aacplusOpen = false;
+    try {
+        if (sink->isOpen()) {
+            if (hasAudio) drain();
+            sink->flush();
+        }
+    } catch (...) {
         aacEncClose(&encoderHandle);
-        aacplusOpen = false;
-    
         sink->close();
+        throw;
     }
+    aacEncClose(&encoderHandle);
+    sink->close();
 }
 
 

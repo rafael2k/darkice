@@ -1,4 +1,9 @@
 Unreleased
+    o Reject unsupported ALSA rates to prevent pitch and timing errors (#188).
+    o Wait through JACK stalls and retry disconnected capture (#60, #131).
+    o Accept 16-bit and packed 24-bit PCM from standard input (#94).
+    o Drain delayed FDK-AAC packets on close, including short recordings.
+    o Locate LAME and FAAC in the compiler's multiarch directory (#107).
     o Build DarkIce and optional GTK 4 DarkSnow from the repository root.
     o Report build capabilities and live status events to frontends.
 

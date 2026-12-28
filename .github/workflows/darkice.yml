@@ -29,7 +29,7 @@ jobs:
           libtwolame-dev \
           libasound2-dev \
           libpulse-dev \
-          jackd2 libjack-jackd2-dev \
+          jackd2 libjack-jackd2-dev libasound2-plugins \
           libsamplerate0-dev
     - name: Configure headless DarkIce
       run: ./autogen.sh --disable-darksnow --with-openssl --with-lame
@@ -39,6 +39,16 @@ jobs:
       run: make check VERBOSE=1
     - name: make distcheck
       run: make distcheck VERBOSE=1 DISTCHECK_CONFIGURE_FLAGS="--disable-darksnow --with-openssl --with-lame"
+    - name: Prefer the compiler target over a competing lib64 archive
+      run: |
+        prefix="$RUNNER_TEMP/lame"
+        target="$(g++ -print-multiarch)"
+        mkdir -p "$prefix/lib/$target" "$prefix/lib64" "$prefix/include/lame"
+        ln -s "/usr/lib/$target/libmp3lame.so" "$prefix/lib/$target/"
+        ln -s /usr/include/lame/lame.h "$prefix/include/lame/"
+        touch "$prefix/lib64/libmp3lame.a"
+        ./configure --disable-darksnow --with-lame --with-lame-prefix="$prefix"
+        grep -Fx "LAME_LIBS = -L$prefix/lib/$target -lmp3lame" Makefile
 
   aac:
     runs-on: ubuntu-latest
