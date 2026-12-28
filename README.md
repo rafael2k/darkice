@@ -70,6 +70,19 @@ fileName = test.opus
 
 Play `test.opus` to check the input and levels. For a mono microphone, set `channel = 1`. For JACK, build with JACK support, use `device = jack_auto` and match the JACK server's sample rate. Run DarkIce as the user who owns the audio session.
 
+### Capture changes in Git
+
+ALSA capture now requires the configured sample rate. If the device runs at 48 kHz, set `sampleRate = 48000` in `[input]`. Choose a different rate in the output section if the encoder supports conversion. With `reconnect = yes`, DarkIce waits for JACK to return at the original rate. `jack_auto` reconnects the first available audio outputs. Reconnect manual `jack` routes in your patchbay.
+
+To pipe audio into the command-line encoder, use `device = stdin` in the example above and set `duration = 0` to record until EOF. This command generates a five-second test tone.
+
+```sh
+ffmpeg -v error -f lavfi -i sine=frequency=440:duration=5 -ar 48000 -ac 2 -f s16le - |
+  ./darkice/src/darkice -c radio.cfg
+```
+
+The input is headerless, interleaved, signed little-endian PCM. Use `s16le` for 16 bits or `s24le` for packed 24 bits with Vorbis or FLAC. The producer controls timing. Use FFmpeg’s `-re` before `-i` when streaming a file at playback speed.
+
 ## Stream to Icecast
 
 Keep the `[general]` and `[input]` sections, set `duration = 0` for continuous streaming, and replace `[file-0]` with the section below. Replace `YOUR_SOURCE_PASSWORD` with your Icecast source password and keep the configuration private.

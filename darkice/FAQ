@@ -36,7 +36,8 @@ Use the supplied darkice.cfg in a writable directory and run
 darkice -v 3 -c darkice.cfg. This example needs ALSA and Opus. It replaces
 test.opus. Run as the user who owns the audio session. Use arecord -l for
 hardware devices or arecord -L for ALSA names. Check the sample rate and
-channel count. For JACK, match its sample rate. Use device = jack_auto
+channel count. If ALSA cannot provide the requested rate, use the
+device's native rate or an ALSA plug device. For JACK, match its sample rate. Use device = jack_auto
 when audio output ports are already available. If your sources start later,
 use device = jack and connect the ports manually. For a named server, set
 JACK_DEFAULT_SERVER=studio before the darkice command, replacing studio
@@ -75,7 +76,10 @@ Will DarkIce recover if the USB device or server disappears?
 Initial capture and output startup must succeed. With reconnect = yes,
 DarkIce retries a lost ALSA input by name, so prefer a stable identifier
 such as hw:CARD=Audio,DEV=1 over hw:1,1. No audio is recorded during the
-gap. A failed network output retries its login and starts a fresh stream.
+gap. If JACK disconnects, restart the server at the configured rate.
+DarkIce registers its ports again. Restore manual connections or use
+jack_auto to reconnect automatically.
+A failed network output retries its login and starts a fresh stream.
 Audio missed by that output is not replayed. Other outputs continue while
 it retries. Use reconnect = no to exit on disconnection.
 

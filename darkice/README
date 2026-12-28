@@ -59,6 +59,7 @@ Run make check with Python 3 and ALSA available. The tests selected depend
 on the build. Install FFmpeg for decoding checks and the openssl command
 for the loopback TLS test. With JACK and Vorbis enabled, install JACK2
 for the jack_auto test. It starts isolated servers using the dummy driver.
+Install libasound2-plugins to exercise a fixed-rate ALSA source with JACK.
 Run make distcheck to test a source archive.
 
 First recording
@@ -93,6 +94,25 @@ for configurations shared with older versions that ignore unknown options.
 DarkIce verifies the certificate against the system trust store and checks
 the server identity before login. For a private CA, set tlsCaFile to the
 path of its PEM certificate bundle. There is no fallback to plaintext.
+
+Standard input and capture rates
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Set device = stdin for headerless signed little-endian PCM. Match the
+producer's sampleRate, channel (1 or 2) and bitsPerSample (16 or packed
+24). For 24 bits, omit sampleFormat and use Vorbis or FLAC. Set duration
+to 0 for EOF. Pauses are allowed, but a truncated final frame is an error.
+For a 48 kHz stereo 16-bit pipe, run
+
+    ffmpeg -re -i input.wav -ar 48000 -ac 2 -f s16le - | darkice -c pipe.cfg
+
+Use the command line for this mode. DarkSnow starts its own child without
+a PCM pipe. A file producer must pace live audio, as FFmpeg does with -re.
+
+Set the ALSA input rate to a supported value. DarkIce rejects a different
+hardware rate to preserve pitch and duration. With reconnect = yes, JACK
+capture waits for the server to return at the original sample rate.
+jack_auto connects the ports again. Restore manual jack routes yourself.
 
 Native 24-bit ALSA input
 ~~~~~~~~~~~~~~~~~~~~~~~~

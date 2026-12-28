@@ -78,8 +78,9 @@ shows startup and reconnection even at verbosity zero. Check the
 listener URL in a player to confirm playback.
 
 For JACK, use jack_auto to connect automatically or jack to connect
-manually. Match the JACK rate and use 16 bits. For PulseAudio, choose
-pulseaudio to use the default source.
+manually. Match the JACK rate and use 16 bits. Current DarkIce retries
+after a JACK restart. Restore manual connections in your patchbay.
+For PulseAudio, choose pulseaudio to use the default source.
 
 For native 24-bit ALSA audio, use a hardware name such as
 hw:CARD=Audio,DEV=1. Choose 24 to detect the layout, 24 (S24_LE) for

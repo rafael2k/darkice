@@ -34,6 +34,12 @@ If an ALSA device disconnects, DarkIce retries its configured name once
 per second. The encoders stay open and no silence is inserted.
 Use a stable card name if a device can be unplugged.
 .PP
+After JACK disconnects, DarkIce retries once per second without starting
+a new server. The server must return at the configured sample rate.
+With jack_auto, DarkIce reconnects to the first available audio outputs.
+With jack, reconnect the new ports manually. No silence is inserted
+while waiting for the server.
+.PP
 After a connection failure or full network buffer, DarkIce retries the
 failed output with a new login and codec headers. Other active outputs
 continue. Missed audio is discarded for that stream. With reconnect = no,
@@ -52,13 +58,17 @@ The [input] section requires device, sampleRate, bitsPerSample and channel.
 An ALSA name such as default or hw:CARD=Audio,DEV=1, an OSS device such
 as /dev/dsp, pulseaudio for PulseAudio, jack for manual JACK connections
 or jack_auto to connect to the first JACK sources.
+Use stdin to read raw PCM from standard input with the command-line encoder.
+See STANDARD INPUT below.
 .TP
 .I sampleRate
 Capture rate in Hz, for example 48000. Match the server rate for JACK.
+ALSA must provide this exact rate. A hardware device with a fixed rate
+may need a different input setting or an ALSA plug device for conversion.
 .TP
 .I bitsPerSample
 Use 16 for most inputs. Some encoders also accept 8. Native 24-bit input
-requires ALSA and every output must use Vorbis or FLAC at the input rate.
+requires ALSA or stdin and every output must use Vorbis or FLAC at the input rate.
 Use an ALSA hw: device to avoid conversion by plugins.
 .TP
 .I channel
@@ -75,6 +85,16 @@ Optional JACK client name.
 .I paSourceName
 PulseAudio source name, index or default. Use pactl list short sources
 to find the available sources.
+.SH STANDARD INPUT
+With device = stdin, supply signed little-endian PCM, interleaved for stereo.
+Set bitsPerSample to 16 or 24, channel to 1 or 2 and sampleRate to the
+producer rate. Use three bytes per sample for 24 bits and omit sampleFormat.
+Decode compressed files and remove container headers before piping the data.
+.PP
+With duration = 0, DarkIce waits through pauses and finishes on EOF.
+An incomplete final sample frame is an error. Reconnect does not reopen
+standard input. For live streaming, pace the input at the desired rate.
+DarkSnow launches DarkIce without a PCM pipe. Run this mode from a shell.
 .SH ICECAST 2
 Each [icecast2-N] requires server, port, password, mountPoint, format
 and the encoder settings described below.
