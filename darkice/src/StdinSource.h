@@ -6,6 +6,11 @@
 
 // Raw signed little-endian PCM. The caller retains ownership of fd 0.
 class StdinSource final : public AudioSource {
+    // A second reader cannot safely share the stream and partial frame.
+    using AudioSource::operator=;
+    StdinSource(const StdinSource &) = delete;
+    StdinSource &operator=(const StdinSource &) = delete;
+
     bool opened = false;
     unsigned char tail[6]; // At most one incomplete 24-bit stereo frame.
     unsigned int pending = 0;
