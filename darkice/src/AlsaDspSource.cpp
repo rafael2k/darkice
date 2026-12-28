@@ -190,12 +190,13 @@ AlsaDspSource :: open ( void )
         throw Exception( __FILE__, __LINE__, "can't set sample format");
     }
 
-    u = getSampleRate();
-    if (!native24 &&
-        snd_pcm_hw_params_set_rate_near(captureHandle, hwParams, &u, 0) < 0) {
+    // The encoder and duration counter already use the configured rate.
+    // Accepting ALSA's nearest alternative changes both pitch and timing.
+    if (!native24 && snd_pcm_hw_params_set_rate(captureHandle, hwParams,
+                                                 getSampleRate(), 0) < 0) {
         snd_pcm_hw_params_free(hwParams);
         close();
-        throw Exception( __FILE__, __LINE__, "can't set sample rate", u);
+        throw Exception(__FILE__, __LINE__, "unsupported ALSA sample rate", getSampleRate());
     }
 
     u = getChannel();

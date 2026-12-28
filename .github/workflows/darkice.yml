@@ -29,7 +29,7 @@ jobs:
           libtwolame-dev \
           libasound2-dev \
           libpulse-dev \
-          jackd2 libjack-jackd2-dev \
+          jackd2 libjack-jackd2-dev libasound2-plugins \
           libsamplerate0-dev
     - name: Configure headless DarkIce
       run: ./autogen.sh --disable-darksnow --with-openssl --with-lame

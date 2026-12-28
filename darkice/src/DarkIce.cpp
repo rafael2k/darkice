@@ -271,6 +271,10 @@ DarkIce :: init ( const Config      & config )
                                                     sampleRate,
                                                     bitsPerSample,
                                                     channel );
+#ifdef SUPPORT_JACK_DSP
+    if (auto *jack = dynamic_cast<JackDspSource *>(dsp.get()))
+        jack->setReconnect(reconnect);
+#endif
     const char *sampleFormat = cs->get("sampleFormat");
 #ifdef SUPPORT_ALSA_DSP
     if (AlsaDspSource *alsa = dynamic_cast<AlsaDspSource *>(dsp.get())) {
