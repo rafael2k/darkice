@@ -339,6 +339,7 @@ Util :: fileAddDate ( const char * str,
 {
     unsigned int    size;
     const char          * last; 
+    const char    * base;
     char          * s;
     char          * strdate;
     time_t          now;
@@ -351,8 +352,11 @@ Util :: fileAddDate ( const char * str,
     now     = time(NULL);    
     strftime( strdate, 128, format, localtime (&now));
 
-    // search for the part before the extension of the file name
-    if ( !(last = strrchr( str, '.')) ) {
+    // search for the part before the extension of the file name,
+    // ignoring dots in the directory part of the path
+    base = strrchr( str, '/');
+    base = base ? base + 1 : str;
+    if ( !(last = strrchr( base, '.')) ) {
         last = (char *) str + strlen( str);
     }
 
