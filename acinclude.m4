@@ -15,8 +15,8 @@ dnl-----------------------------------------------------------------------------
 AC_DEFUN([LA_SEARCH_FILE],[
   $1=
   dnl hack: eliminate line feeds in $2
-  for FILE in $2; do
-    for DIR in $3; do
+  for DIR in $3; do
+    for FILE in $2; do
       dnl use PATH in order
       if test ".$1"="." && test -f "$DIR/$FILE"; then
         $1=$DIR
@@ -43,7 +43,7 @@ dnl  by Florian Bomers
 dnl-----------------------------------------------------------------------------
 AC_DEFUN([LA_SEARCH_LIB],[
   dnl look for lib
-  LA_SEARCH_FILE($1, $3, $5 $5/lib64 $5/lib $5/lib/x86_64-linux-gnu $5/lib/arm-linux-gnueabihf )
+  LA_SEARCH_FILE($1, $3, $5 $5/lib/${darkice_multiarch} $5/lib $5/lib64 )
   dnl look for header.
   LA_SEARCH_FILE($2, $4, $5 $5/include )
   if test ".$1" = "." || test ".$2" = "."; then

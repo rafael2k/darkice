@@ -76,6 +76,17 @@ ACX_PTHREAD(, AC_MSG_ERROR( [pthread library not found] ))
 
 SYSTEM_INCLUDE=/usr/include
 
+dnl Match the linker target even when building with -m32 on a 64-bit host.
+AC_MSG_CHECKING([for the C++ compiler multiarch directory])
+darkice_multiarch=$($CXX $CXXFLAGS -print-multiarch 2>/dev/null) || darkice_multiarch=
+AS_IF([test -z "$darkice_multiarch"], [
+    AS_CASE([$host_os],
+        [linux-gnueabihf], [darkice_multiarch=arm-linux-gnueabihf],
+        [linux-gnu], [AS_CASE([$host_cpu], [i?86], [darkice_multiarch=i386-linux-gnu],
+                              [darkice_multiarch=$host_cpu-$host_os])])
+])
+AC_MSG_RESULT([${darkice_multiarch:-none}])
+
 
 dnl-----------------------------------------------------------------------------
 dnl link the lame library if requested
