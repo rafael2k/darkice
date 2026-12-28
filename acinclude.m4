@@ -8,7 +8,7 @@ dnl
 dnl-----------------------------------------------------------------------------
 dnl  LA_SEARCH_FILE(variable, filename, PATH)
 dnl  Search "filename" in the specified "PATH", "variable" will 
-dnl  contain the full pathname or the empty string
+dnl  contain the first matching directory or the empty string
 dnl  PATH is space-separated list of directories.
 dnl  by Florian Bomers
 dnl-----------------------------------------------------------------------------
@@ -18,8 +18,9 @@ AC_DEFUN([LA_SEARCH_FILE],[
   for DIR in $3; do
     for FILE in $2; do
       dnl use PATH in order
-      if test ".$1"="." && test -f "$DIR/$FILE"; then
+      if test -f "$DIR/$FILE"; then
         $1=$DIR
+        break 2
       fi
     done
   done
@@ -43,10 +44,10 @@ dnl  by Florian Bomers
 dnl-----------------------------------------------------------------------------
 AC_DEFUN([LA_SEARCH_LIB],[
   dnl look for lib
-  LA_SEARCH_FILE($1, $3, $5 $5/lib/${darkice_multiarch} $5/lib $5/lib64 )
+  LA_SEARCH_FILE($1, $3, $5/lib/${darkice_multiarch} $5 $5/lib $5/lib64 )
   dnl look for header.
   LA_SEARCH_FILE($2, $4, $5 $5/include )
-  if test ".$1" = "." || test ".$2" = "."; then
+  if test -z "$$1" || test -z "$$2"; then
     $1=
     $2=
   fi
