@@ -80,17 +80,6 @@
 #define SUPPORT_SERIAL_ULAW 1
 #endif
 
-#if !defined( SUPPORT_ALSA_DSP ) \
-    && !defined( SUPPORT_PULSEAUDIO_DSP ) \
-    && !defined( SUPPORT_OSS_DSP ) \
-    && !defined( SUPPORT_JACK_DSP ) \
-    && !defined( SUPPORT_SOLARIS_DSP ) \
-    && !defined( SUPPORT_SERIAL_ULAW)
-// there was no DSP audio system found
-#error No DSP audio input device found on system
-#endif
-
-
 /* =============================================================== data types */
 
 /**

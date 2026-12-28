@@ -281,8 +281,10 @@ DarkIce :: init ( const Config      & config )
         alsa->configureInput(sampleFormat, reconnect);
     } else
 #endif
-    if (bitsPerSample == 24 || sampleFormat) {
-        throw Exception(__FILE__, __LINE__, "24-bit capture requires ALSA");
+    if (sampleFormat) {
+        throw Exception(__FILE__, __LINE__, "sampleFormat requires ALSA");
+    } else if (bitsPerSample == 24 && !Util::strEq(device, "stdin")) {
+        throw Exception(__FILE__, __LINE__, "24-bit capture requires ALSA or stdin");
     }
     encConnector    = new MultiThreadedConnector( dsp.get(), reconnect );
 

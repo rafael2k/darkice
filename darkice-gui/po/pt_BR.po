@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DarkSnow 0.9.0\n"
 "Report-Msgid-Bugs-To: https://github.com/rafael2k/darkice/issues\n"
-"POT-Creation-Date: 2026-12-27 19:55+0000\n"
+"POT-Creation-Date: 2026-12-28 20:58+0000\n"
 "PO-Revision-Date: 2026-12-27 01:33+0000\n"
 "Last-Translator: Rafael Diniz <rafael@riseup.net>\n"
 "Language-Team: Rafael Diniz <rafael@riseup.net>\n"
@@ -228,43 +228,47 @@ msgstr "Cada campo deve ocupar uma única linha."
 msgid "Choose a streaming destination."
 msgstr "Escolha o destino da transmissão."
 
-#: config_files.c:149
+#: config_files.c:150
+msgid "To pipe audio through stdin, run DarkIce from the command line."
+msgstr "Para enviar áudio pela entrada padrão (stdin), execute o DarkIce na linha de comando."
+
+#: config_files.c:151
 msgid "Choose a bitrate mode."
 msgstr "Escolha o modo de taxa de bits."
 
-#: config_files.c:156
+#: config_files.c:158
 msgid "The selected encoder is unavailable in this DarkIce build."
 msgstr "O codificador selecionado não está disponível nesta compilação do DarkIce."
 
-#: config_files.c:158
+#: config_files.c:160
 msgid "This DarkIce build does not support TLS."
 msgstr "Esta compilação do DarkIce não oferece suporte a TLS."
 
-#: config_files.c:167
+#: config_files.c:169
 msgid "For 24-bit input, choose ALSA and Ogg Vorbis or Ogg FLAC."
 msgstr "Para entrada de 24 bits, escolha ALSA e Ogg Vorbis ou Ogg FLAC."
 
-#: config_files.c:169
+#: config_files.c:171
 msgid "xHE-AAC requires Constant bitrate."
 msgstr "O xHE-AAC requer taxa de bits constante."
 
-#: config_files.c:172
+#: config_files.c:174
 msgid "Choose mono or stereo."
 msgstr "Escolha mono ou estéreo."
 
-#: config_files.c:192
+#: config_files.c:194
 msgid "Choose a local file for recording."
 msgstr "Escolha um arquivo local para gravar."
 
-#: config_files.c:198
+#: config_files.c:200
 msgid "Enter the server, port and mount point."
 msgstr "Informe o servidor, a porta e o ponto de montagem."
 
-#: config_files.c:199
+#: config_files.c:201
 msgid "yes"
 msgstr "sim"
 
-#: config_files.c:219
+#: config_files.c:221
 #, c-format
 msgid "DarkIce configuration line too long for %.*s."
 msgstr "Linha de configuração do DarkIce muito longa para %.*s."

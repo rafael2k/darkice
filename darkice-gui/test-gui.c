@@ -198,6 +198,11 @@ static gboolean combined(gpointer unused) {
   g_autofree char *out = g_build_filename(g_get_home_dir(), "radio.ogg", NULL);
   preset(combo_icecast, "File");
   set(entry_localdump, out);
+  g_assert_true(backend_input("stdin"));
+  set(combo_device, "stdin");
+  g_autoptr(GError) error = NULL;
+  g_assert_false(darkice_config_store(&error));
+  g_assert_nonnull(strstr(error->message, "stdin"));
   set(combo_device, "synth");
   set(combo_buffersize, "1");
   set(combo_verbosity, "0");

@@ -34,6 +34,7 @@
 #endif
 
 #include "AudioSource.h"
+#include "StdinSource.h"
 #include "Util.h"
 #include "Exception.h"
 
@@ -67,6 +68,10 @@ AudioSource :: createDspSource( const char    * deviceName,
                                 int             channel)
 {
     
+    if (Util::strEq(deviceName, "stdin")) {
+        Reporter::reportEvent(1, "Reading raw PCM from stdin");
+        return new StdinSource(sampleRate, bitsPerSample, channel);
+    }
     if ( Util::strEq( deviceName, "/dev/tty", 8) ) {
 #if defined( SUPPORT_SERIAL_ULAW )
         Reporter::reportEvent( 1, "Using Serial Ulaw input device:",
