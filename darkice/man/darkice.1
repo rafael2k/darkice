@@ -1,4 +1,4 @@
-.TH DARKICE 1 "December 2026" "DarkIce" "User Commands"
+.TH DARKICE 1 "January 2027" "DarkIce" "User Commands"
 .SH NAME
 darkice \- capture, encode and stream live audio
 .SH SYNOPSIS
@@ -38,8 +38,9 @@ Display command help and exit.
 Print the compiled features and exit without opening a device or reading
 a configuration. The output is a GLib key file with one [darkice] group.
 Protocol 1 provides protocol=1, version, semicolon-separated lists named
-formats and inputs, and a boolean tls. These describe build support, not
-device availability.
+formats and inputs, and a boolean tls. Optional flags faac, faac_ps
+and faac_usac indicate support for FAAC and its PS and USAC encoders.
+These describe build support. Device availability may vary.
 .TP
 .BI "\-s " fd
 Report state changes to an inherited writable pipe descriptor numbered
@@ -80,6 +81,12 @@ ffmpeg \-re \-i input.wav \-ar 48000 \-ac 2 \-f s16le \- | darkice \-c pipe.cfg
 Stop capture, drain the encoders and close the outputs. Wait for DarkIce
 to exit before playing or moving a recording. A forced kill can leave
 the last packets unwritten.
+.TP
+.B SIGUSR1
+Split recordings and local stream dumps. With fileAddDate = yes,
+choose a date format that gives each cut a unique name. For undated
+files, supply an archive destination as described in
+.BR darkice.cfg (5).
 .SH NOTES
 Run as the user who owns the audio session. If real-time scheduling is
 unavailable, set realtime = no in [general]. Restrict access to any

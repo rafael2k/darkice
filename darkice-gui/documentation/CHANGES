@@ -1,4 +1,6 @@
-0.9.0 (unreleased)
+0.9.0 (2027-01-01)
+  Offer FAAC presets for AAC, HE-AAC, parametric stereo and xHE-AAC
+  when supported. Plain AAC presets use the DarkIce default.
   Build darksnow alongside DarkIce or separately using the root configure.
   Use DARKICE_BIN to select DarkIce and detect its supported features.
   Display startup and reconnect events independently of the encoder log.

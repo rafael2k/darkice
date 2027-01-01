@@ -9,20 +9,22 @@
 
 ## Download and build
 
-[DarkIce 1.8](https://github.com/rafael2k/darkice/releases/download/v1.8/darkice-1.8.tar.gz) · [DarkSnow 0.8.1](https://github.com/rafael2k/darkice/releases/download/v1.8/darksnow-0.8.1.tar.gz) · [SHA-256 checksums](https://github.com/rafael2k/darkice/releases/download/v1.8/SHA256SUMS) · [Release notes](https://github.com/rafael2k/darkice/releases/tag/v1.8)
+[DarkIce 1.9 and DarkSnow 0.9.0](https://github.com/rafael2k/darkice/releases/download/v1.9/darkice-suite-1.9.tar.gz) · [SHA-256 checksum](https://github.com/rafael2k/darkice/releases/download/v1.9/SHA256SUMS) · [Release notes](https://github.com/rafael2k/darkice/releases/tag/v1.9)
 
-Each project tarball includes an executable `configure` script. GitHub’s automatic “Source code” downloads require Autotools. At the v1.8 tag, run `./autogen.sh` separately in each project directory. Current Git uses one build at the repository root.
+Download the suite tarball and checksum. The suite includes an executable `configure` script. GitHub’s automatic “Source code” downloads require Autotools.
 
-For ALSA capture and Ogg Opus on Debian or Ubuntu, download the DarkIce tarball and checksums, then run
+For ALSA capture and Ogg Opus on Debian or Ubuntu, run
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS
+sha256sum --check SHA256SUMS
 sudo apt install build-essential pkg-config libasound2-dev libogg-dev libopus-dev
-tar -xzf darkice-1.8.tar.gz
-(cd darkice-1.8 && ./configure --with-alsa --with-opus && make -j4)
+tar -xzf darkice-suite-1.9.tar.gz
+cd darkice-suite-1.9
+./configure --with-alsa --with-opus
+make -j4
 ```
 
-The executable is `darkice-1.8/src/darkice`. Use that path in the examples below. To build the released DarkSnow 0.8.1 (GTK 3), install `libgtk-3-dev` and `gettext`, unpack the DarkSnow tarball and run `./configure && make` in its directory. Put the DarkIce executable on your `PATH` before starting DarkSnow.
+To include DarkSnow, install `libgtk-4-dev` (GTK 4.10+) and `gettext` before configuring. Use `--disable-darksnow` on a headless server.
 
 ## Build from Git on Linux
 
@@ -70,7 +72,18 @@ fileName = test.opus
 
 Play `test.opus` to check the input and levels. For a mono microphone, set `channel = 1`. For JACK, build with JACK support, use `device = jack_auto` and match the JACK server's sample rate. Run DarkIce as the user who owns the audio session.
 
-### Capture changes in Git
+### Record desktop audio with PipeWire
+
+Build with `--with-pulseaudio` and run DarkIce in the same desktop session as `pipewire-pulse`. Use `pactl list short sources` to find your output’s monitor. Replace `device = default` in the recording example with these two lines, substituting the actual monitor name.
+
+```ini
+device = pulseaudio
+paSourceName = studio.monitor
+```
+
+Play audio through that output while recording. See the [FAQ](darkice/FAQ) for troubleshooting and a pipe alternative.
+
+### ALSA, JACK and standard input
 
 ALSA capture now requires the configured sample rate. If the device runs at 48 kHz, set `sampleRate = 48000` in `[input]`. Choose a different rate in the output section if the encoder supports conversion. With `reconnect = yes`, DarkIce waits for JACK to return at the original rate. `jack_auto` reconnects the first available audio outputs. Reconnect manual `jack` routes in your patchbay.
 
@@ -102,7 +115,11 @@ bitrate = 96
 
 Run the same command and open `http://127.0.0.1:8000/radio.opus` in an Opus player. This example sends credentials and audio in plain text. For remote streaming, use the TLS settings below with a compatible build. The listener URL may use a different port or hostname. To archive the outgoing stream, add `localDumpFile = archive.opus` to the Icecast section.
 
-### What’s new in DarkIce 1.8 and DarkSnow 0.8.1
+### Split a recording while streaming
+
+Set `fileAddDate = yes` alongside `fileName` or `localDumpFile`. Send `kill -USR1 PID` to the DarkIce process when you want a new file. Give each cut a distinct timestamp. An existing destination is skipped. See [darkice.cfg(5)](darkice/man/darkice.cfg.5) for custom dates and archives without timestamps.
+
+### Operating a station
 
 * **Finishing a recording** — Press Ctrl+C, send `SIGTERM` or click **Stop Streaming** in DarkSnow. Wait for DarkIce to exit so it can write the final audio packets.
 
@@ -121,15 +138,17 @@ These are the `format` values for Icecast 2. Available codecs depend on the libr
 | `flac` | Ogg FLAC | libFLAC |
 | `mp3` | MP3 | LAME |
 | `mp2` | MP2 | TwoLAME |
-| `aac` | AAC-LC or HE-AAC v1 | FAAC |
-| `aacp` | AAC-LC, HE-AAC v1 or HE-AAC v2 | FDK-AAC |
-| `xaac` | xHE-AAC (USAC in LOAS/LATM) | fdk-xhe-aac from FDK-AAC 3 or newer |
+| `aac` | ADTS, AAC-LC by default | FDK-AAC or FAAC |
+| `aacp` | ADTS, HE-AAC below 64 kbit/s when supported, otherwise AAC-LC | FDK-AAC or FAAC |
+| `xaac` | xHE-AAC (USAC in LOAS/LATM) | fdk-xhe-aac 3+ or FAAC 3.2+ with USAC |
 
-For **xHE-AAC**, build with `--with-fdk-xhe-aac` and try `format = xaac`, `bitrate = 32` and `mountPoint = radio.loas` in the Icecast example. Use a player that supports USAC in LOAS/LATM, such as [aac-play](https://github.com/Drm-tools/fdk-aac_drm#live-icecast-player). The [AAC guide](darkice/README) covers loudness, SBR and parametric stereo.
+**DarkIce 1.9 prefers FDK for all three formats.** Each Icecast 2 or file output can set `aacEncoder = faac` or `aacEncoder = fdk`. Without that setting, DarkIce uses FAAC if built without the corresponding FDK library. If you previously used `format = aac` for FAAC-specific options such as VBR, add `aacEncoder = faac`.
+
+For HE-AAC v2, use `ps = yes` with stereo `aac` or `aacp`. For **xHE-AAC**, try `format = xaac`, `bitrateMode = cbr`, `bitrate = 32` and `mountPoint = radio.loas` with 16-bit stereo input. Use a player that supports USAC in LOAS/LATM, such as [aac-play](https://github.com/Drm-tools/fdk-aac_drm#live-icecast-player). The [AAC guide](darkice/README) covers build options, loudness, SBR and parametric stereo.
 
 ## DarkSnow
 
-DarkSnow starts DarkIce as a separate process, shows its log and saves station profiles. You can leave a stream running when you close the GUI.
+DarkSnow starts DarkIce as a separate process, shows its log and saves station profiles. The plain AAC presets follow DarkIce’s defaults. Select a preset marked FAAC to override them. You can leave a stream running when you close the GUI.
 
 DarkSnow checks `DARKICE_BIN` first, then looks for DarkIce next to the GUI, in the combined build tree and finally on `PATH`. Hover over **Start Streaming** to see the selected path. With current DarkIce, DarkSnow shows the encoder version, offers presets based on `--capabilities` and receives startup and reconnect events over a private pipe, even at verbosity zero. Older DarkIce versions keep the editable presets and basic process status.
 

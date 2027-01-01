@@ -12,9 +12,8 @@ Icecast servers or Shoutcast servers. DarkSnow is the optional GTK interface.
 See https://github.com/rafael2k/darkice#darksnow for build instructions.
 Download releases at https://github.com/rafael2k/darkice/releases.
 
-DarkIce 1.8 adds Icecast 2 TLS, native 24-bit ALSA
-capture, Ogg FLAC file recording and recovery from device and stream loss.
-For a release, use the manual and sample shipped in its own archive.
+DarkIce 1.9 includes DarkSnow 0.9.0 in the suite tarball. Use the manual
+and sample shipped in that archive.
 
 Build and test
 --------------
@@ -131,52 +130,64 @@ independently and sends fresh stream headers when it reconnects.
 AAC output
 ~~~~~~~~~~
 
-For xHE-AAC, install the fdk-xhe-aac development files from FDK-AAC 3.0.0
-or newer (https://github.com/mstorsjo/fdk-aac). DarkIce detects the
-fdk-xhe-aac and fdk-aac pkg-config modules independently. To require
-xHE-AAC when building a Git checkout, run these commands from the repository root
+Select the format and encoder separately in each [file-N] or [icecast2-N]
+section. DarkIce 1.9 prefers FDK for all AAC formats. When the relevant
+FDK library is absent at build time, DarkIce uses FAAC if available.
+Set aacEncoder = fdk (also spelled fdk-aac) or aacEncoder = faac to
+require one library. An explicit choice never switches to another library.
+Older format = aac configurations that rely on FAAC VBR need aacEncoder = faac.
 
-    ./autogen.sh --with-fdk-xhe-aac
-    make
-    make check
+For FDK, --with-fdkaac requires fdk-aac for ADTS. The separate option
+--with-fdk-xhe-aac requires fdk-xhe-aac from FDK-AAC 3.0 or newer for USAC.
+See https://github.com/mstorsjo/fdk-aac.
 
-With ALSA and Python 3, make check uses generated tones. To also decode
-the output, set FDK_AAC_DEC to the absolute path of FDK's aac-dec tool.
+For FAAC, use --with-faac and optionally --with-faac-prefix=/path/to/prefix.
+FAAC 1.x supports LC. HE-AAC v1 needs FAAC 2.0+ with SBR. Parametric stereo
+requires FAAC 3.1+ with SBR and PS. USAC requires FAAC 3.2+ with USAC enabled.
+For all three extensions, build FAAC 3.2 with these Meson options
 
-For 16-bit mono or stereo input, try this output section
+    -Dencoder-sbr=true -Dencoder-ps=true -Dencoder-usac=true
+
+See https://github.com/FreewareAdvancedAudio/faac/releases/tag/faac-3.2.
+Run darkice --capabilities and look for faac_ps=true and faac_usac=true.
+To decode the generated AAC test signals during make check, set FDK_AAC_DEC
+to the absolute path of FDK's aac-dec tool.
+
+ADTS profiles
+~~~~~~~~~~~~~
+
+format = aac defaults to AAC-LC. format = aacp selects HE-AAC below
+64 kbit/s when supported and AAC-LC otherwise. Use sbr = yes for HE-AAC v1
+or sbr = no for AAC-LC. Set ps = yes for HE-AAC v2 with stereo input and
+output. This enables SBR and conflicts with sbr = no. Explicit requests
+for unsupported profiles fail. Players without PS may play the mono core.
 
     [file-0]
-    format = xaac
-    bitrateMode = cbr
-    bitrate = 32
-    liveLoudness = -23
-    fileName = capture.loas
-
-The same encoding options work in [icecast2-0]. Use a mount point such
-as radio.loas and a player that supports xHE-AAC in LATM/LOAS. DarkIce
-sends audio/usac and requests a random access point every second.
-The output uses the input channel count and sample rate. The optional
-liveLoudness sets FDK's live loudness level in LUFS (-31 to -10).
-
-For ADTS output, format = aac uses FAAC and defaults to AAC-LC. Use
-bitrateMode = abr for file output. Format = aacp uses FDK-AAC and
-defaults to HE-AAC below 64 kbit/s and AAC-LC otherwise. Use
-bitrateMode = cbr. Either format accepts sbr = yes to force HE-AAC v1
-or sbr = no to force AAC-LC. HE-AAC with FAAC requires FAAC 2.0 or
-newer with SBR support. With an LC-only FDK build, automatic selection
-falls back to AAC-LC. Explicit HE-AAC requests fail with a diagnostic.
-
-To use HE-AAC v2 with parametric stereo, set the following options in
-a stereo file or Icecast 2 output section.
-
     format = aacp
     bitrateMode = cbr
     bitrate = 24
     ps = yes
+    fileName = stereo.aac
 
-Parametric stereo is off by default. It requires stereo input and
-output and enables SBR, so omit sbr or set it to yes. Players without
-PS support may play only the mono core. Omit both ps and sbr for xaac.
+xHE-AAC
+~~~~~~~
+
+For 16-bit mono or stereo input, keep the input rate and channel count.
+This example explicitly uses FAAC. Remove aacEncoder for automatic selection.
+
+    [file-0]
+    format = xaac
+    aacEncoder = faac
+    bitrateMode = cbr
+    bitrate = 32
+    fileName = capture.loas
+
+The same options work in [icecast2-0]. Use a mount such as radio.loas
+and a player supporting USAC in LOAS/LATM. DarkIce sends audio/usac.
+FAAC supplies raw USAC. DarkIce adds transport headers and repeats the
+configuration at independent frames so listeners can join midstream.
+Allow for transport overhead above the encoder bitrate. Omit sbr and ps.
+Only FDK accepts liveLoudness (-31 to -10 LUFS, default -23).
 
 
 Reporting problems

@@ -102,8 +102,14 @@ por exemplo hw:CARD=Audio,DEV=1. Escolha 24 para detecção automática,
 em três bytes. Use ogg/vorbis ou ogg/flac com File ou Icecast 2. O FLAC
 preserva o áudio sem perdas.
 
-Para xHE-AAC, use o DarkIce compilado com fdk-xhe-aac. Escolha 16 bits,
-xaac e taxa Constante. Experimente 32 kb/s em estéreo com o ponto de
+No DarkIce 1.9, aac, aacp e xaac dão preferência ao FDK. Para usar o FAAC,
+escolha uma opção com a indicação FAAC. A opção aacp (FAAC PS) usa HE-AAC
+v2 com estéreo paramétrico. A opção xaac (FAAC) requer FAAC 3.2 ou mais
+recente com suporte a USAC. O DarkSnow consulta os recursos do DarkIce
+para exibir as opções disponíveis.
+
+Para xHE-AAC, escolha 16 bits, xaac e taxa Constante.
+Experimente 32 kb/s em estéreo com o ponto de
 montagem radio.loas. Use um reprodutor compatível com USAC em LOAS/LATM.
 
 Por padrão, se a conexão cair, o DarkIce tenta se reconectar. Se perder
