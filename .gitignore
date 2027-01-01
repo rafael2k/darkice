@@ -25,3 +25,4 @@ Makefile.in
 /darkice/src/test-alsa
 /darkice/src/test-buffered
 /darkice/src/test-transfer
+/darkice/src/test-util

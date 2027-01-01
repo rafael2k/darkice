@@ -125,12 +125,13 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverterSmallFilter.h
 
 EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py test-stream.py test-stop.py test-jack.py test-stdin.py
-check_PROGRAMS = test-buffered test-transfer
+check_PROGRAMS = test-buffered test-transfer test-util
 test_transfer_SOURCES = test-transfer.cpp Connector.cpp MultiThreadedConnector.cpp Util.cpp Exception.cpp Reporter.cpp
 test_transfer_CXXFLAGS = $(PTHREAD_CFLAGS)
 test_transfer_LDADD = $(PTHREAD_LIBS)
 test_buffered_SOURCES = test-buffered.cpp BufferedSink.cpp Exception.cpp Reporter.cpp
-TESTS = test-buffered test-transfer
+test_util_SOURCES = test-util.cpp Util.cpp Exception.cpp Reporter.cpp
+TESTS = test-buffered test-transfer test-util
 TEST_EXTENSIONS = .py
 PY_LOG_COMPILER = $(PYTHON3)
 if TEST_JACK
