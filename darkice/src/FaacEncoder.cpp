@@ -55,7 +55,7 @@ static const char fileid[] = "$Id$";
 
 
 // These are optional even when the installed headers expose the profiles.
-#if FAAC_VERSION_HEX >= 0x030100
+#if FAAC_VERSION_HEX >= 0x030000
 static bool faacFeature(unsigned int flag)
 {
     faac_library_info info = {};
@@ -63,6 +63,18 @@ static bool faacFeature(unsigned int flag)
     return faac_get_library_info(&info) == FAAC_OK && (info.flags & flag);
 }
 #endif
+
+bool FaacEncoder::supportsSbr()
+{
+#if FAAC_VERSION_HEX >= 0x030000
+    return faacFeature(FAAC_LIB_SBR);
+#elif FAAC_VERSION_MAJOR >= 1
+    // FAAC 2.x (ABI 1 and 2) includes SBR without a feature flag.
+    return true;
+#else
+    return false;
+#endif
+}
 
 bool FaacEncoder::supportsPs()
 {

@@ -269,6 +269,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
 
 
     public:
+        static bool supportsSbr();
         static bool supportsPs();
         static bool supportsUsac();
 

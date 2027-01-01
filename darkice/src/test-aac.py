@@ -184,6 +184,7 @@ fileName = {path}
     if "#define HAVE_FDKAAC_LIB 1" in build:
         check_adts("aac", 64, "", 3)
         check_adts("aac", 64, "aacEncoder = fdk", 3)
+        check_adts("aacp", 64, "aacEncoder = fdk-aac", 3)
         check_short_pipe(128, 'sbr = no')
         if "#define HAVE_SRC_LIB 1" in build:
             check_short_pipe(128, 'sbr = no\nsampleRate = 44100')
@@ -239,8 +240,10 @@ fileName = {path}
         else:
             run("aac", 2, 32, faac + "ps = yes", "encoder-ps")
         if os.environ.get("TEST_FAAC_SBR") == "0":
+            check_adts("aacp", 32, faac, 3)
             run("aac", 2, 64, faac + "sbr = yes", "requires FAAC 2.0")
         elif os.environ.get("TEST_FAAC_SBR") == "1":
+            check_adts("aacp", 32, faac, 6)
             check_adts("aac", 64, faac + "sbr = yes", 6)
     else:
         run("aac", 2, 32, "aacEncoder = faac", "not compiled with FAAC")

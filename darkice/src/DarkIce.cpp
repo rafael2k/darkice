@@ -194,8 +194,9 @@ createAacEncoder(Sink *sink, const AudioSource *source, const ConfigSection *sec
 {
     const char *format = section->get("format");
     const char *backend = section->get("aacEncoder");
-    if (backend && !Util::strEq(backend, "faac") && !Util::strEq(backend, "fdk"))
-        throw Exception(__FILE__, __LINE__, "aacEncoder must be faac or fdk");
+    if (backend && !Util::strEq(backend, "faac") &&
+        !Util::strEq(backend, "fdk") && !Util::strEq(backend, "fdk-aac"))
+        throw Exception(__FILE__, __LINE__, "aacEncoder must be faac, fdk or fdk-aac");
     const bool usac = isXheAac(format);
     bool useFaac = backend && Util::strEq(backend, "faac");
 #ifndef HAVE_FDKAAC_LIB
@@ -244,7 +245,7 @@ createAacEncoder(Sink *sink, const AudioSource *source, const ConfigSection *sec
     if (useFaac) {
 #ifdef HAVE_FAAC_LIB
         if (profile == AudioEncoder::sbrDefault && Util::strEq(format, "aacp") && bitrate < 64)
-            profile = AudioEncoder::sbrOn;
+            profile = FaacEncoder::supportsSbr() ? AudioEncoder::sbrOn : AudioEncoder::sbrOff;
         return new FaacEncoder(sink, source, mode, bitrate, quality, sampleRate, channel, 0, profile);
 #else
         throw Exception(__FILE__, __LINE__, "DarkIce not compiled with FAAC support");
