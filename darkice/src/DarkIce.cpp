@@ -102,6 +102,7 @@
 
 #ifdef HAVE_FAAC_LIB
 #include "FaacEncoder.h"
+#include <climits>
 #endif
 
 #ifdef HAVE_FDKAAC_LIB
@@ -154,9 +155,6 @@ aacSbrMode( const ConfigSection * section )
         throw Exception( __FILE__, __LINE__, "AAC ps must be yes or no");
     }
     if ( ps && Util::strEq( ps, "yes") ) {
-        if ( !Util::strEq( section->get( "format"), "aacp") ) {
-            throw Exception( __FILE__, __LINE__, "ps = yes requires format = aacp");
-        }
         if ( sbr && Util::strEq( sbr, "no") ) {
             throw Exception( __FILE__, __LINE__, "ps = yes requires SBR");
         }
@@ -184,25 +182,79 @@ isXheAac( const char * format )
     return Util::strEq( format, "xaac") || Util::strEq( format, "xheaac");
 }
 
+// FDK ships separate ADTS and USAC libraries. Choose independently per
+// output and never silently replace an explicitly requested backend.
 static AudioEncoder *
-createXheAacEncoder( Sink * sink, const AudioSource * source,
-                     const ConfigSection * section, AudioEncoder::BitrateMode mode,
-                     unsigned int bitrate, unsigned int sampleRate,
-                     unsigned int channel )
+createAacEncoder(Sink *sink, const AudioSource *source, const ConfigSection *section,
+                 AudioEncoder::BitrateMode mode, unsigned int bitrate, double quality,
+                 unsigned int sampleRate, unsigned int channel)
 {
+    const char *format = section->get("format");
+    const char *backend = section->get("aacEncoder");
+    if (backend && !Util::strEq(backend, "faac") && !Util::strEq(backend, "fdk"))
+        throw Exception(__FILE__, __LINE__, "aacEncoder must be faac or fdk");
+    const bool usac = isXheAac(format);
+    bool useFaac = backend && Util::strEq(backend, "faac");
+#ifndef HAVE_FDKAAC_LIB
+    if (!backend && !usac) useFaac = true;
+#endif
+#ifndef HAVE_FDKXHEAAC_LIB
+    if (!backend && usac) useFaac = true;
+#endif
+    if (usac) {
+        if (section->get("sbr"))
+            throw Exception(__FILE__, __LINE__, "sbr applies only to aac and aacp, remove it for xaac");
+        if (section->get("ps"))
+            throw Exception(__FILE__, __LINE__, "ps applies only to aac and aacp, remove it for xaac");
+        const char *level = section->get("liveLoudness");
+        if (useFaac) {
+#ifdef HAVE_FAAC_LIB
+            if (FaacEncoder::supportsUsac()) {
+                if (level)
+                    throw Exception(__FILE__, __LINE__, "liveLoudness requires aacEncoder = fdk");
+                if (mode != AudioEncoder::cbr || !bitrate || bitrate > INT_MAX / 1000)
+                    throw Exception(__FILE__, __LINE__, "xHE-AAC requires CBR and a positive bitrate");
+                if (source->getBitsPerSample() != 16 || source->getChannel() > 2)
+                    throw Exception(__FILE__, __LINE__, "xHE-AAC requires 16-bit mono or stereo input");
+                if (sampleRate != source->getSampleRate() || channel != source->getChannel())
+                    throw Exception(__FILE__, __LINE__, "xHE-AAC sampleRate and channel must match input");
+                return new FaacEncoder(sink, source, mode, bitrate, 0, sampleRate, channel,
+                                       0, AudioEncoder::sbrDefault, true);
+            }
+#endif
+            throw Exception(__FILE__, __LINE__,
+                            "FAAC not compiled with xHE-AAC support (requires FAAC 3.2+ with encoder-usac)");
+        }
 #ifdef HAVE_FDKXHEAAC_LIB
-    if ( section->get( "sbr") ) {
-        throw Exception( __FILE__, __LINE__, "sbr applies only to aac and aacp, remove it for xaac");
-    }
-    if ( section->get( "ps") ) {
-        throw Exception( __FILE__, __LINE__, "ps applies only to aacp, remove it for xaac");
-    }
-    const char * level = section->get( "liveLoudness");
-    return new XheAacEncoder( sink, source, mode, bitrate, sampleRate, channel,
-                              level ? Util::strToD( level) : -23.0);
+        return new XheAacEncoder(sink, source, mode, bitrate, sampleRate, channel,
+                                  level ? Util::strToD(level) : -23.0);
 #else
-    throw Exception( __FILE__, __LINE__,
-                     "DarkIce not compiled with xHE-AAC support (fdk-xhe-aac >= 3.0.0)");
+        (void)level;
+        throw Exception(__FILE__, __LINE__, "FDK not compiled with xHE-AAC support (fdk-xhe-aac >= 3.0.0)");
+#endif
+    }
+#if defined(HAVE_FAAC_LIB) || defined(HAVE_FDKAAC_LIB)
+    auto profile = aacSbrMode(section);
+    if (profile == AudioEncoder::sbrWithPs && source->getChannel() != 2)
+        throw Exception(__FILE__, __LINE__, "ps = yes requires stereo input");
+#endif
+    if (useFaac) {
+#ifdef HAVE_FAAC_LIB
+        if (profile == AudioEncoder::sbrDefault && Util::strEq(format, "aacp") && bitrate < 64)
+            profile = AudioEncoder::sbrOn;
+        return new FaacEncoder(sink, source, mode, bitrate, quality, sampleRate, channel, 0, profile);
+#else
+        throw Exception(__FILE__, __LINE__, "DarkIce not compiled with FAAC support");
+#endif
+    }
+#ifdef HAVE_FDKAAC_LIB
+    if (mode == AudioEncoder::vbr)
+        throw Exception(__FILE__, __LINE__, "FDK-AAC requires a target bitrate (cbr or abr)");
+    if (profile == AudioEncoder::sbrDefault && Util::strEq(format, "aac"))
+        profile = AudioEncoder::sbrOff;
+    return new aacPlusEncoder(sink, source, mode, bitrate, quality, sampleRate, channel, 0, profile);
+#else
+    throw Exception(__FILE__, __LINE__, "DarkIce not compiled with FDK-AAC support");
 #endif
 }
 
@@ -806,48 +858,10 @@ DarkIce :: configIceCast2 (  const Config      & config,
 
 
             case IceCast2::aac:
-#ifndef HAVE_FAAC_LIB
-                throw Exception( __FILE__, __LINE__,
-                                "DarkIce not compiled with AAC support, "
-                                "thus can't aac stream: ",
-                                stream);
-#else
-                audioOuts[u].encoder = new FaacEncoder(
-                                          audioOut,
-                                          dsp.get(),
-                                          bitrateMode,
-                                          bitrate,
-                                          quality,
-                                          sampleRate,
-                                          dsp->getChannel(),
-                                          0, aacSbrMode( cs));
-
-#endif // HAVE_FAAC_LIB
-                break;
-
             case IceCast2::aacp:
-#ifndef HAVE_FDKAAC_LIB
-                throw Exception( __FILE__, __LINE__,
-                                "DarkIce not compiled with AAC+ support, "
-                                "thus can't aacp stream: ",
-                                stream);
-#else
-                audioOuts[u].encoder = new aacPlusEncoder(
-                                             audioOut,
-                                             dsp.get(),
-                                             bitrateMode,
-                                             bitrate,
-                                             quality,
-                                             sampleRate,
-                                             channel,
-                                             0, aacSbrMode( cs));
-
-#endif // HAVE_FDKAAC_LIB
-                break;
-
             case IceCast2::xaac:
-                audioOuts[u].encoder = createXheAacEncoder(
-                    audioOut, dsp.get(), cs, bitrateMode, bitrate, sampleRate, channel);
+                audioOuts[u].encoder = createAacEncoder(
+                    audioOut, dsp.get(), cs, bitrateMode, bitrate, quality, sampleRate, channel);
                 break;
 
             default:
@@ -1145,18 +1159,6 @@ DarkIce :: configFileCast (  const Config      & config )
                              "invalid bitrate mode: ", str);
         }
 
-        if (Util::strEq(format, "aac") && bitrateMode != AudioEncoder::abr) {
-            throw Exception(__FILE__, __LINE__,
-                            "currently the AAC format only supports "
-                            "average bitrate mode");
-        }
-
-        if (Util::strEq(format, "aacp") && bitrateMode != AudioEncoder::cbr) {
-            throw Exception(__FILE__, __LINE__,
-                            "currently the AAC+ format only supports "
-                            "constant bitrate mode");
-        }
-
         str         = cs->get( "lowpass");
         lowpass     = str ? Util::strToL( str) : 0;
         str         = cs->get( "highpass");
@@ -1254,45 +1256,11 @@ DarkIce :: configFileCast (  const Config      & config )
                                                     sampleRate,
                                                     str ? Util::strToL(str) : dsp->getChannel() );
 #endif // HAVE_OPUS_LIB
-        } else if ( Util::strEq( format, "aac") ) {
-#ifndef HAVE_FAAC_LIB
-                throw Exception( __FILE__, __LINE__,
-                                "DarkIce not compiled with AAC support, "
-                                "thus can't aac stream: ",
-                                stream);
-#else
-                audioOuts[u].encoder = new FaacEncoder(
-                                                audioOuts[u].server.get(),
-                                                dsp.get(),
-                                                bitrateMode,
-                                                bitrate,
-                                                quality,
-                                                sampleRate,
-                                                dsp->getChannel(),
-                                                0, aacSbrMode( cs));
-#endif // HAVE_FAAC_LIB
-        } else if ( Util::strEq( format, "aacp") ) {
-#ifndef HAVE_FDKAAC_LIB
-                throw Exception( __FILE__, __LINE__,
-                                "DarkIce not compiled with AAC+ support, "
-                                "thus can't aacplus stream: ",
-                                stream);
-#else
-                audioOuts[u].encoder = new aacPlusEncoder(
-                                                audioOuts[u].server.get(),
-                                                dsp.get(),
-                                                bitrateMode,
-                                                bitrate,
-                                                quality,
-                                                sampleRate,
-                                                dsp->getChannel(),
-                                                0, aacSbrMode( cs));
-#endif // HAVE_FDKAAC_LIB
-        } else if ( isXheAac( format) ) {
-            str = cs->get( "channel");
-            audioOuts[u].encoder = createXheAacEncoder(
-                audioOuts[u].server.get(), dsp.get(), cs, bitrateMode, bitrate,
-                sampleRate, str ? Util::strToL( str) : dsp->getChannel());
+        } else if (Util::strEq(format, "aac") || Util::strEq(format, "aacp") || isXheAac(format)) {
+            str = cs->get("channel");
+            audioOuts[u].encoder = createAacEncoder(
+                audioOuts[u].server.get(), dsp.get(), cs, bitrateMode, bitrate, quality,
+                sampleRate, str ? Util::strToL(str) : dsp->getChannel());
         } else {
                 throw Exception( __FILE__, __LINE__,
                                 "Illegal stream format: ", format);

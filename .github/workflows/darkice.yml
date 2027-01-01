@@ -62,7 +62,7 @@ jobs:
     - uses: actions/checkout@v6
       with:
         repository: FreewareAdvancedAudio/faac
-        ref: 27618269a685f8142ffb33a37c3a65247cb58d3a # faac-3.1
+        ref: 506464b6880421cbe20b72b7784b2fd451ab117f # faac-3.2
         path: faac
     - name: Build AAC libraries and FDK reference decoder
       run: |
@@ -73,7 +73,7 @@ jobs:
           -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib
         cmake --build fdk-build --parallel 4 --target install
         meson setup faac-build faac --prefix="$prefix" --libdir=lib \
-          --buildtype=release -Dfrontend=false -Ddecoder=false
+          --buildtype=release -Dfrontend=false -Ddecoder=false -Dencoder-ps=true -Dencoder-usac=true
         meson install -C faac-build
     - name: Test AAC profiles and decode xHE-AAC without capture hardware
       run: |
@@ -82,4 +82,4 @@ jobs:
         ./autogen.sh --disable-darksnow --with-alsa --with-faac --with-faac-prefix="$prefix" \
           --with-fdkaac --with-fdk-xhe-aac --without-samplerate --without-openssl
         make -j4
-        FDK_AAC_DEC="$prefix/bin/aac-dec" TEST_FAAC_SBR=1 TEST_FULL_FDK=1 make check VERBOSE=1
+        FDK_AAC_DEC="$prefix/bin/aac-dec" TEST_FAAC_SBR=1 TEST_FAAC_PS=1 TEST_FAAC_USAC=1 TEST_FULL_FDK=1 make check VERBOSE=1

@@ -58,6 +58,9 @@
 #include "Exception.h"
 #include "Util.h"
 #include "DarkIce.h"
+#ifdef HAVE_FAAC_LIB
+#include "FaacEncoder.h"
+#endif
 
 
 /* ===================================================  local data structures */
@@ -120,19 +123,19 @@ static void showCapabilities()
 #ifdef HAVE_FLAC_LIB
         "flac;"
 #endif
-#ifdef HAVE_FAAC_LIB
-        "aac;"
-#endif
-#ifdef HAVE_FDKAAC_LIB
-        "aacp;"
-#endif
-#ifdef HAVE_FDKXHEAAC_LIB
-        "xaac;"
+#if defined(HAVE_FAAC_LIB) || defined(HAVE_FDKAAC_LIB)
+        "aac;aacp;"
 #endif
 #ifdef HAVE_TWOLAME_LIB
         "mp2;"
 #endif
-        "\ninputs=stdin;"
+        ;
+#ifdef HAVE_FDKXHEAAC_LIB
+    std::cout << "xaac;";
+#elif defined(HAVE_FAAC_LIB)
+    if (FaacEncoder::supportsUsac()) std::cout << "xaac;";
+#endif
+    std::cout << "\ninputs=stdin;"
 #ifdef SUPPORT_ALSA_DSP
         "alsa;"
 #endif
@@ -155,6 +158,11 @@ static void showCapabilities()
         "\ntls=true\n";
 #else
         "\ntls=false\n";
+#endif
+#ifdef HAVE_FAAC_LIB
+    std::cout << "faac=true\n";
+    if (FaacEncoder::supportsUsac()) std::cout << "faac_usac=true\n";
+    if (FaacEncoder::supportsPs()) std::cout << "faac_ps=true\n";
 #endif
 }
 

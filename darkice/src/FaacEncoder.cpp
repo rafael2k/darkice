@@ -54,6 +54,74 @@
 static const char fileid[] = "$Id$";
 
 
+// These are optional even when the installed headers expose the profiles.
+#if FAAC_VERSION_HEX >= 0x030100
+static bool faacFeature(unsigned int flag)
+{
+    faac_library_info info = {};
+    info.struct_size = sizeof(info);
+    return faac_get_library_info(&info) == FAAC_OK && (info.flags & flag);
+}
+#endif
+
+bool FaacEncoder::supportsPs()
+{
+#if FAAC_VERSION_HEX >= 0x030100
+    return faacFeature(FAAC_LIB_PS);
+#else
+    return false;
+#endif
+}
+
+bool FaacEncoder::supportsUsac()
+{
+#if FAAC_VERSION_HEX >= 0x030200
+    return faacFeature(FAAC_LIB_USAC);
+#else
+    return false;
+#endif
+}
+
+// FAAC supplies a raw USAC access unit and a byte-padded AudioSpecificConfig.
+// LATM version 1 carries an explicit ASC length. Repeat the configuration
+// on each usacIndependencyFlag so a new Icecast listener can start there.
+static std::vector<unsigned char> loasFrame(const std::vector<unsigned char> &asc,
+                                            const unsigned char *au, unsigned int size)
+{
+    std::vector<unsigned char> frame{0x56, 0xe0, 0};
+    unsigned int used = 0;
+    auto put = [&](unsigned int value, unsigned int bits) {
+        while (bits--) {
+            if (!used) frame.push_back(0);
+            frame.back() |= ((value >> bits) & 1u) << (7 - used);
+            used = (used + 1) % 8;
+        }
+    };
+    bool independent = au[0] & 0x80;
+    put(!independent, 1); // useSameStreamMux
+    if (independent) {
+        put(2, 2);        // audioMuxVersion 1, audioMuxVersionA 0
+        put(0, 10);       // taraBufferFullness
+        put(1, 1);        // allStreamsSameTimeFraming
+        put(0, 6+4+3);    // one subframe, program and layer
+        put(1, 2);        // two-byte latmGetValue
+        put(asc.size() * 8, 16);
+        for (auto byte : asc) put(byte, 8);
+        put(0, 3);        // frameLengthType
+        put(255, 8);      // latmBufferFullness
+        put(0, 2);        // no other data or CRC
+    }
+    for (unsigned int n = size; n >= 255; n -= 255) put(255, 8);
+    put(size % 255, 8);
+    for (unsigned int i = 0; i < size; ++i) put(au[i], 8);
+    unsigned int length = frame.size() - 3;
+    if (length > 8191)
+        throw Exception(__FILE__, __LINE__, "FAAC access unit exceeds LOAS length");
+    frame[1] |= length >> 8;
+    frame[2] = length & 255;
+    return frame;
+}
+
 // Keep legacy FAAC and the status-based FAAC 2+ API behind one frame writer.
 int
 FaacEncoder :: encode(short *pcm, unsigned int count)
@@ -72,7 +140,12 @@ FaacEncoder :: encode(short *pcm, unsigned int count)
         throw Exception(__FILE__, __LINE__, "FAAC encoding failed", bytes);
     }
 #endif
-    if (bytes > 0 && getSink()->write(output.data(), bytes) != (unsigned int) bytes) {
+    if (!bytes) return 0;
+    std::vector<unsigned char> frame;
+    if (usac) frame = loasFrame(asc, output.data(), bytes);
+    const auto &packet = usac ? frame : output;
+    unsigned int length = usac ? frame.size() : bytes;
+    if (getSink()->write(packet.data(), length) != length) {
         throw Exception(__FILE__, __LINE__, "incomplete FAAC frame write");
     }
     return bytes;
@@ -100,6 +173,14 @@ FaacEncoder :: open ( void )
         close();
     }
 
+    if (usac && !supportsUsac())
+        throw Exception(__FILE__, __LINE__, "xHE-AAC requires FAAC 3.2+ built with encoder-usac");
+    if (sbr == sbrWithPs) {
+        if (getInChannel() != 2)
+            throw Exception(__FILE__, __LINE__, "ps = yes requires stereo input");
+        if (!supportsPs())
+            throw Exception(__FILE__, __LINE__, "ps = yes requires FAAC 3.1+ built with encoder-ps");
+    }
 #if FAAC_VERSION_MAJOR >= 1
     faac_library_info     libInfo = {};
 
@@ -128,6 +209,16 @@ FaacEncoder :: open ( void )
     // The ABI 3 field renames landed after the version bump.
     params.channels      = getInChannel();
     params.object_type   = sbr == sbrOn ? FAAC_OBJ_HE_AAC_V1 : FAAC_OBJ_LC;
+    params.stream_format = FAAC_STREAM_ADTS;
+#if FAAC_VERSION_HEX >= 0x030100
+    if (sbr == sbrWithPs) params.object_type = FAAC_OBJ_HE_AAC_V2;
+#endif
+#if FAAC_VERSION_HEX >= 0x030200
+    if (usac) {
+        params.object_type = FAAC_OBJ_XHE_AAC;
+        params.stream_format = FAAC_STREAM_RAW;
+    }
+#endif
     if (getOutBitrateMode() == vbr) {
         params.rate_control = FAAC_RC_VBR;
         params.bit_rate     = 0;
@@ -213,6 +304,16 @@ FaacEncoder :: open ( void )
 #endif // FAAC_VERSION_MAJOR >= 1
 
     try {
+#if FAAC_VERSION_HEX >= 0x030200
+        if (usac) {
+            const uint8_t *config = nullptr;
+            uint32_t length = 0;
+            if (faac_encoder_asc(encoderHandle, &config, &length) != FAAC_OK ||
+                !config || !length || length > 8191)
+                throw Exception(__FILE__, __LINE__, "invalid FAAC AudioSpecificConfig");
+            asc.assign(config, config + length);
+        }
+#endif
         output.resize(maxOutputBytes);
         if (!getSink()->open()) {
             throw Exception(__FILE__, __LINE__, "faac lib opening underlying sink error");
@@ -221,7 +322,9 @@ FaacEncoder :: open ( void )
         faacEncClose(encoderHandle);
         throw;
     }
-    reportEvent(1, sbr == sbrOn ? "HE-AAC (SBR)" : "AAC-LC");
+    reportEvent(1, usac ? "FAAC xHE-AAC (USAC, LATM/LOAS)" :
+                   sbr == sbrWithPs ? "HE-AAC v2 (SBR + PS)" :
+                   sbr == sbrOn ? "HE-AAC (SBR)" : "AAC-LC");
 
     // initialize the resampling converter if needed
     if ( converter ) {

@@ -72,6 +72,9 @@ void backend_finish(GSubprocess *proc, GAsyncResult *result) {
   backend.version = g_steal_pointer(&version);
   backend.formats = g_steal_pointer(&formats);
   backend.inputs = g_steal_pointer(&inputs);
+  backend.faac = g_key_file_get_boolean(info, "darkice", "faac", NULL);
+  backend.faac_ps = g_key_file_get_boolean(info, "darkice", "faac_ps", NULL);
+  backend.faac_usac = g_key_file_get_boolean(info, "darkice", "faac_usac", NULL);
   backend.tls = g_key_file_get_boolean(info, "darkice", "tls", NULL);
 }
 

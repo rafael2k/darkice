@@ -61,8 +61,8 @@ msgid "Help"
 msgstr "Ajuda"
 
 #: darksnow.c:226
-msgid "Choose xaac for xHE-AAC with FDK 3. Use Constant bitrate and 16-bit input."
-msgstr "Selecione xaac para xHE-AAC com FDK 3. Use taxa de bits constante e entrada de 16 bits."
+msgid "AAC prefers FDK. Choose a FAAC preset to override it. Use Constant bitrate and 16-bit input for xaac."
+msgstr "AAC dá preferência ao FDK. Selecione uma opção FAAC para usar esse codificador. Para xaac, use taxa de bits constante e entrada de 16 bits."
 
 #: darksnow.c:227
 msgid "DarkSnow uses MP3 for Icecast 1 and Shoutcast."
@@ -352,3 +352,7 @@ msgstr "Para ALSA, tente default ou um nome de dispositivo estável como hw:CARD
 #: tooltips.c:58
 msgid "Use 16 for Opus and AAC. For ALSA with Ogg Vorbis or FLAC, 24 detects the layout automatically."
 msgstr "Use 16 para Opus e AAC. Com ALSA e Ogg Vorbis ou FLAC, a opção 24 detecta o formato da amostra automaticamente."
+
+
+msgid "Parametric stereo requires stereo input."
+msgstr "O estéreo paramétrico requer entrada estéreo."
