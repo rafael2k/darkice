@@ -162,7 +162,10 @@ class Sink : public virtual Referable
          *  until now, and start saving a new chunk of data.
          */
         virtual void
-        cut ( void )                                    throw () = 0;
+        cut ( void ) = 0;
+
+        // Only outputs with a recording to rotate need fresh codec headers.
+        virtual bool prepareCut() { return false; }
 
         /**
          *  Close the Sink.

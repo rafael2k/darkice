@@ -157,7 +157,7 @@ VorbisLibEncoder :: open ( void )
     }
 
     // open the underlying sink
-    if ( !getSink()->open() ) {
+    if ( !openSink() ) {
         throw Exception( __FILE__, __LINE__,
                          "vorbis lib opening underlying sink error");
     }
@@ -217,7 +217,7 @@ VorbisLibEncoder :: open ( void )
         throw Exception( __FILE__, __LINE__, "vorbis block init error", ret);
     }
 
-    if ( (ret = ogg_stream_init( &oggStreamState, 0)) ) {
+    if ( (ret = ogg_stream_init( &oggStreamState, streamSerial++)) ) {
         throw Exception( __FILE__, __LINE__, "ogg stream init error", ret);
     }
 
@@ -464,7 +464,7 @@ VorbisLibEncoder :: close ( void )
 
         encoderOpen = false;
 
-        getSink()->close();
+        closeSink();
     }
 }
 

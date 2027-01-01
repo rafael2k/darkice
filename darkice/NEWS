@@ -1,4 +1,12 @@
-Unreleased
+01-01-2027 DarkIce 1.9
+
+    All AAC formats now prefer FDK. To keep using FAAC for format = aac,
+    set aacEncoder = faac in that output. FAAC builds with PS (3.1+) or
+    USAC (3.2+) can encode HE-AAC v2 or xHE-AAC respectively.
+
+    Use fileAddDate = yes and SIGUSR1 to start a new timestamped
+    recording. Each Ogg segment has its own headers. Choose a date
+    format that gives each recording a unique filename.
 
     Set device = stdin for raw PCM from a pipe. ALSA capture now requires
     an exact sample rate. DarkIce can reconnect to JACK after a restart

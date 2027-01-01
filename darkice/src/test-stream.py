@@ -146,9 +146,20 @@ def reconnect(retry, codec='opus'):
                 assert events.read().splitlines()[:3] == [
                     'ready', 'output-retrying 0', 'output-ready 0']
                 dump = (root / 'dump.ogg').read_bytes()
-                assert dump.startswith(first) and dump.endswith(last)
+                assert dump.endswith(last)
                 if codec == 'opus':
+                    # The last complete page before disconnect gets an EOS
+                    # flag and a new CRC. No partial page may precede the BOS.
+                    previous = dump[:-len(last)]
+                    assert previous.startswith(first[:100])
                     assert dump.count(b'OpusHead') == 2
+                    end = previous.rindex(b'OggS')
+                    assert previous[end+5] & 4
+                    if shutil.which('ffmpeg'):
+                        subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', '-',
+                                        '-f', 'null', '-'], input=dump, check=True, timeout=10)
+                else:
+                    assert dump.startswith(first)
             else:
                 assert proc.returncode == 1 and 'reconnect is disabled' in log, log
         finally:

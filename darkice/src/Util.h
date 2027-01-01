@@ -72,7 +72,7 @@ class Util
          *  Helper table for base64 encoding.
          */
         static char base64Table[];
-        static std::atomic<bool> stopping;
+        static std::atomic<bool> stopping, cutting;
         static int statusFd;
 
     protected:
@@ -128,7 +128,10 @@ class Util
         static void setStatusFd(int fd);
         static void status(const char *event, int output = -1) noexcept;
 
-        // Signal handlers only set this flag. The capture thread owns shutdown.
+        // Signal handlers only set flags. The capture thread dispatches the work.
+        static void requestCut() noexcept { cutting.store(true, std::memory_order_relaxed); }
+        static bool takeCut() noexcept { return cutting.exchange(false, std::memory_order_relaxed); }
+
         static void requestStop() noexcept {
             stopping.store(true, std::memory_order_relaxed);
         }

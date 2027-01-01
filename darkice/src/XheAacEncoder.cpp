@@ -91,7 +91,7 @@ bool XheAacEncoder::open()
         check(IIS_xHEAACEnc_Open(&handle, settings.config), "open encoder");
         started = false;
         nextFrame();
-        if (!getSink()->open()) {
+        if (!openSink()) {
             throw Exception(__FILE__, __LINE__, "xHE-AAC failed to open output");
         }
     } catch (...) {
@@ -171,7 +171,7 @@ void XheAacEncoder::release()
 {
     IIS_xHEAACEnc_Delete(handle);
     handle = nullptr;
-    getSink()->close();
+    closeSink();
 }
 
 void XheAacEncoder::close()

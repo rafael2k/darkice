@@ -87,8 +87,13 @@ hw:CARD=Audio,DEV=1. Choose 24 to detect the layout, 24 (S24_LE) for
 four-byte samples or 24 (S24_3LE) for packed samples. Choose ogg/vorbis
 or ogg/flac with File or Icecast 2. FLAC is lossless.
 
-For xHE-AAC use a DarkIce build with fdk-xhe-aac. Choose 16 bits, xaac
-and Constant. Try 32 kb/s stereo with a radio.loas mount point. Use a
+With DarkIce 1.9, aac, aacp and xaac prefer FDK. Choose a preset marked
+FAAC to require that encoder. The aacp (FAAC PS) preset uses HE-AAC v2
+with parametric stereo. The xaac (FAAC) preset requires FAAC 3.2+ with
+USAC enabled. DarkSnow checks which presets the encoder supports.
+
+For xHE-AAC, choose 16 bits, xaac and Constant.
+Try 32 kb/s stereo with a radio.loas mount point. Use a
 player that supports USAC in LOAS/LATM.
 
 DarkIce retries a lost ALSA input by name and reconnects a dropped stream

@@ -44,9 +44,8 @@ DarkIce can encode in the following formats:
     <li>MP2 - using the <a href="https://www.twolame.org/">TwoLAME</a>
         library</li>
     <li><a href="https://xiph.org/vorbis/">Ogg Vorbis</a></li>
-    <li>AAC-LC and HE-AAC with FAAC or FDK-AAC</li>
-    <li>HE-AAC v2 with FDK-AAC</li>
-    <li>xHE-AAC with fdk-xhe-aac from FDK-AAC 3 or newer</li>
+    <li>AAC-LC, HE-AAC and HE-AAC v2 with FDK-AAC or FAAC</li>
+    <li>xHE-AAC with fdk-xhe-aac 3+ or FAAC 3.2+ with USAC</li>
     <li>Opus - using Xiph's libopus library</li>
     <li>Ogg FLAC with libFLAC</li>
 </ul>
@@ -73,15 +72,14 @@ Platforms
 Maintainer <a href="mailto:rafael@riseup.net">Rafael Diniz</a></p>
 
 <h2>2. Releases and documentation</h2>
-<p>The <a href="https://github.com/rafael2k/darkice/releases/tag/v1.8">1.8 release</a>
-includes DarkIce 1.8 and DarkSnow 0.8.1.
-See the <a href="https://github.com/rafael2k/darkice/blob/v1.8/README.md">release guide</a>
+<p>The <a href="https://github.com/rafael2k/darkice/releases/tag/v1.9">1.9 release</a>
+includes DarkIce 1.9 and DarkSnow 0.9.0 in one archive.
+See the <a href="https://github.com/rafael2k/darkice/blob/v1.9/README.md">release guide</a>
 for a ten-second recording and an Icecast example.</p>
-<p>DarkIce 1.8 adds verified TLS for Icecast 2, native 24-bit
-ALSA capture with Vorbis or FLAC, Ogg FLAC file recording and recovery
-from disconnected devices and streams. Ctrl+C and SIGTERM let encoders
-finish writing recordings. DarkSnow 0.8.1 adds the corresponding
-TLS, audio format and sample layout choices.</p>
+<p>DarkIce accepts PCM from standard input, reconnects to JACK and splits
+dated recordings on SIGUSR1. All AAC formats prefer FDK. Set
+<code>aacEncoder = faac</code> to select FAAC per output.
+DarkSnow now uses GTK 4 and shows the encoders available in DarkIce.</p>
 <ul>
 <li><a href="https://github.com/rafael2k/darkice/blob/master/darkice/README">Build and AAC guide</a></li>
 <li><a href="https://github.com/rafael2k/darkice/blob/master/darkice/darkice.cfg">Example configuration</a></li>
@@ -112,13 +110,12 @@ who contributes to DarkIce and DarkSnow.</p>
 You can download DarkIce releases from the project's
 <a href="https://github.com/rafael2k/darkice/releases">releases page</a>.
 <p>
-Download <a href="https://github.com/rafael2k/darkice/releases/download/v1.8/darkice-1.8.tar.gz">darkice-1.8.tar.gz</a>
-or <a href="https://github.com/rafael2k/darkice/releases/download/v1.8/darksnow-0.8.1.tar.gz">darksnow-0.8.1.tar.gz</a>
-and verify the <a href="https://github.com/rafael2k/darkice/releases/download/v1.8/SHA256SUMS">SHA-256 checksums</a>.
-Unpack each archive and run <code>./configure &amp;&amp; make</code> in its directory.
+Download <a href="https://github.com/rafael2k/darkice/releases/download/v1.9/darkice-suite-1.9.tar.gz">darkice-suite-1.9.tar.gz</a>
+and verify the <a href="https://github.com/rafael2k/darkice/releases/download/v1.9/SHA256SUMS">SHA-256 checksum</a>.
+Unpack the suite and run <code>./configure &amp;&amp; make</code> in its directory.
 </p>
 <p>
-The two project archives include <code>configure</code>. For a
+The release archive includes <code>configure</code>. For a
 <a href="https://github.com/rafael2k/darkice">Git checkout</a>
 of current master, run <code>./autogen.sh</code> in the repository root.
 Add <code>--disable-darksnow</code> for a headless build. Follow the
@@ -133,7 +130,7 @@ DarkSnow &copy; 2004&ndash;2027 Rafael Diniz. Icon by Eddy Parris.<br>
 <a href="https://github.com/rafael2k/darkice/blob/master/darkice-gui/documentation/LICENSE">GNU General Public License version 2</a> or later.
 </p>
 <p>
-Last updated 27 December 2026.
+Last updated 1 January 2027.
 </p>
 </div>
 </td>

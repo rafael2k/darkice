@@ -91,6 +91,7 @@
 #include <iostream>
 #include <sstream>
 #include <fstream>
+#include <memory>
 
 
 #include "Util.h"
@@ -231,6 +232,7 @@ FileSink :: create ( void )
     /* create the file */
     if (fileNameActual != 0) {
         delete[] fileNameActual;
+        fileNameActual = nullptr;
     }
 
     if ( addDate ) {
@@ -364,43 +366,72 @@ FileSink :: getArchiveFileName ( void )
     metaFileName << "/tmp/darkice." << configName << "." << pid;
 
     std::ifstream   ifs(metaFileName.str().c_str());
-    if (!ifs.good()) {
-        throw Exception(__FILE__, __LINE__, 
-                        "can't find file ", metaFileName.str().c_str(), 0);
-    }
-
-    std::string     archiveFileName;
-    ifs >> archiveFileName;
-    ifs.close();
-
-    return archiveFileName;
+    if (!ifs && addDate && errno == ENOENT) return {};
+    std::string destination;
+    if (!std::getline(ifs, destination) || destination.empty())
+        throw Exception(__FILE__, __LINE__, "missing archive destination in ", metaFileName.str().c_str(), 0);
+    return destination;
 }
 
-/*------------------------------------------------------------------------------
- *  Cut what we've done so far, and start anew.
- *----------------------------------------------------------------------------*/
-void
-FileSink :: cut ( void )                            throw ()
+// Check the destination before an encoder writes its end-of-stream marker.
+// A dated recording can rotate without the legacy archive instruction file.
+bool FileSink::prepareCut()
 {
-    flush();
-    close();
-
+    if (!isOpen()) return false;
     try {
-        std::string     archiveFileName = getArchiveFileName();
-
-        if (::rename(fileNameActual, archiveFileName.c_str()) != 0) {
-            reportEvent(2, "couldn't move file", fileNameActual,
-                           "to", archiveFileName);
+        archiveName = getArchiveFileName();
+        if (addDate) {
+            std::unique_ptr<char[]> dated(fileDateFormat ?
+                Util::fileAddDate(fileName, fileDateFormat) : Util::fileAddDate(fileName));
+            nextName = dated.get();
+        } else {
+            nextName = fileName;
         }
-
-    } catch ( Exception &e ) {
-        reportEvent(2, "error during archive cut", e);
+    } catch (const Exception &e) {
+        reportEvent(1, "Recording cut skipped", e.getDescription());
+        return false;
     }
-
-    create();
-    open();
+    if ((!archiveName.empty() && (archiveName == nextName || !access(archiveName.c_str(), F_OK))) ||
+        (addDate && !access(nextName.c_str(), F_OK))) {
+        reportEvent(1, "Recording cut skipped: destination already exists");
+        return false;
+    }
+    return true;
 }
 
+void FileSink::cut()
+{
+    if (!isOpen() || nextName.empty()) return;
+    std::unique_ptr<char[]> next(Util::strDup(nextName.c_str()));
+    // Keep the old descriptor writable until its replacement is ready.
+    // link() refuses an existing archive instead of overwriting it.
+    if (!archiveName.empty()) {
+        if (::link(fileNameActual, archiveName.c_str()) != 0) {
+            reportEvent(1, "Cannot archive recording to", archiveName, errno);
+            return;
+        }
+        if (::unlink(fileNameActual) != 0) {
+            reportEvent(1, "Cannot remove old recording name", fileNameActual, errno);
+            ::unlink(archiveName.c_str());
+            return;
+        }
+    }
+    int fd = ::open(next.get(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (fd < 0) {
+        reportEvent(1, "Cannot start next recording", next.get(), errno);
+        if (!archiveName.empty()) {
+            // The old recording is still open under its archive name.
+            delete[] fileNameActual;
+            fileNameActual = Util::strDup(archiveName.c_str());
+        }
+        return;
+    }
+    ::close(fileDescriptor);
+    fileDescriptor = fd;
+    delete[] fileNameActual;
+    fileNameActual = next.release();
+    nextName.clear();
+}
 
 /*------------------------------------------------------------------------------
  *  Close the FileSink

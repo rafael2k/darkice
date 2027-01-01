@@ -6,7 +6,7 @@ Where is configure?
 
 Download the project archive from the release assets at
 https://github.com/rafael2k/darkice/releases. Run ./configure and make
-in the unpacked directory. The 1.8 release has separate archives.
+in the unpacked directory. The 1.9 suite includes both programs.
 For current Git, install Autoconf, Automake and pkg-config and run
 ./autogen.sh at the repository root. Add --disable-darksnow for servers.
 See README for the development libraries.
@@ -14,7 +14,7 @@ See README for the development libraries.
 Which settings need a newer build?
 -----------------------------------
 
-DarkIce 1.7 introduced xHE-AAC. Use DarkIce 1.8 for Icecast 2 TLS,
+DarkIce 1.7 introduced xHE-AAC. Use DarkIce 1.8 or newer for Icecast 2 TLS,
 24-bit ALSA capture, Ogg FLAC file output and the recovery changes
 described here. When using DarkSnow, hover over Start Streaming to see
 the selected executable. Set DARKICE_BIN to override it. DarkSnow uses
@@ -43,9 +43,35 @@ use device = jack and connect the ports manually. For a named server, set
 JACK_DEFAULT_SERVER=studio before the darkice command, replacing studio
 with the server name. Set the desired output rate in the output section.
 
-For PulseAudio or the PulseAudio compatibility service on PipeWire, set
-device = pulseaudio. To capture desktop playback, run pactl list short
-sources and set paSourceName to the monitor of the active output.
+How do I capture desktop playback on PipeWire?
+---------------------------------------------
+
+Use a build with --with-pulseaudio. Run the following in the desktop
+session with pipewire-pulse running.
+
+    pactl info
+    pactl get-default-sink
+    pactl list short sources
+
+Find the source ending in .monitor for the sink playing your audio.
+Copy its full name into [input]. For example, for the sink named studio
+
+    [input]
+    device = pulseaudio
+    paSourceName = studio.monitor
+    sampleRate = 48000
+    bitsPerSample = 16
+    channel = 2
+
+Test with a local file first. The default source may be a microphone.
+If pactl cannot connect, check the desktop session and pipewire-pulse.
+If the file plays correctly but streaming fails, check the server settings.
+
+Alternatively, set device = stdin, remove paSourceName and use duration = 0.
+Pipe the default sink monitor into DarkIce with the same PCM settings.
+
+    parec --device="$(pactl get-default-sink).monitor" --raw --format=s16le \
+          --rate=48000 --channels=2 | darkice -c radio.cfg
 
 What does "opening underlying sink error" or "can't open connector" mean?
 ------------------------------------------------------------------------

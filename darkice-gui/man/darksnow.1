@@ -1,4 +1,4 @@
-.TH DARKSNOW 1 "December 2026" "DarkSnow" "User Commands"
+.TH DARKSNOW 1 "January 2027" "DarkSnow" "User Commands"
 .SH NAME
 darksnow \- record or stream live audio with DarkIce
 .SH SYNOPSIS
@@ -54,6 +54,11 @@ PulseAudio source.
 For 24-bit ALSA input, choose 24 to detect the layout or select
 24 (S24_LE) or 24 (S24_3LE). Use ogg/vorbis or ogg/flac with File or
 Icecast 2. Prefer a stable device name such as hw:CARD=Audio,DEV=1.
+.PP
+With DarkIce 1.9, aac, aacp and xaac prefer FDK. Choose a preset marked
+FAAC to require that encoder. The aacp (FAAC PS) preset uses HE-AAC v2
+with parametric stereo. The xaac (FAAC) preset requires FAAC 3.2+ with
+USAC enabled. DarkSnow checks which presets the encoder supports.
 .PP
 For xHE-AAC, select xaac, 16 bits and Constant bitrate. Try 32 kb/s
 stereo and a radio.loas mount point. Playback requires USAC in LOAS/LATM.

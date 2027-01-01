@@ -1,4 +1,14 @@
-Unreleased
+01-01-2027 DarkIce 1.9 released
+    o Prefer FDK for aac, aacp and xaac. Accept aacEncoder per output.
+    o Add FAAC HE-AAC v2 (3.1+) and xHE-AAC (3.2+) with optional PS
+      and USAC support. Repeat LOAS/LATM configuration for new listeners.
+    o Start new Ogg streams on SIGUSR1 and rotate dated files without
+      an archive instruction file (#17, #72). Preserve existing archives.
+    o Keep complete Ogg pages in local dumps across stream reconnects.
+    o Account for Opus encoder delay when finishing a recording.
+    o Preserve dots in directory names when adding timestamps
+      (akhandagrwl-29, #227).
+    o Document PipeWire monitor capture through pipewire-pulse (#203).
     o Reject unsupported ALSA rates to prevent pitch and timing errors (#188).
     o Wait through JACK stalls and retry disconnected capture (#60, #131).
     o Accept 16-bit and packed 24-bit PCM from standard input (#94).

@@ -1,4 +1,4 @@
-AC_INIT([DarkIce], [1.8], [https://github.com/rafael2k/darkice/issues], [darkice-suite])
+AC_INIT([DarkIce], [1.9], [https://github.com/rafael2k/darkice/issues], [darkice-suite])
 AC_SUBST([DARKSNOW_VERSION], [0.9.0])
 AC_CONFIG_SRCDIR([darkice/src/DarkIce.cpp])
 AC_CONFIG_AUX_DIR([build-aux])

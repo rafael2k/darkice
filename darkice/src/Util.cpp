@@ -92,6 +92,7 @@
 #endif
 
 #include <cstdio>
+#include <string>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include "Util.h"
@@ -115,6 +116,7 @@ static const char fileid[] = "$Id$";
 
 static_assert(ATOMIC_BOOL_LOCK_FREE == 2, "Signal handling needs lock-free atomics");
 std::atomic<bool> Util::stopping{false};
+std::atomic<bool> Util::cutting{false};
 int Util::statusFd = -1;
 
 void Util::setStatusFd(int fd)
@@ -337,41 +339,18 @@ char *
 Util :: fileAddDate ( const char * str,
                       const char * format )             
 {
-    unsigned int    size;
-    const char          * last; 
-    const char    * base;
-    char          * s;
-    char          * strdate;
-    time_t          now;
+    if (!str || !format) throw Exception(__FILE__, __LINE__, "missing filename or date format");
+    time_t now = time(nullptr);
+    struct tm local;
+    char date[128];
+    if (!localtime_r(&now, &local) || !strftime(date, sizeof(date), format, &local))
+        throw Exception(__FILE__, __LINE__, "invalid or too long fileDateFormat");
 
-    if ( !str ) {
-        throw Exception( __FILE__, __LINE__, "no str");
-    }
-
-    strdate = new char[128];
-    now     = time(NULL);    
-    strftime( strdate, 128, format, localtime (&now));
-
-    // search for the part before the extension of the file name,
-    // ignoring dots in the directory part of the path
-    base = strrchr( str, '/');
-    base = base ? base + 1 : str;
-    if ( !(last = strrchr( base, '.')) ) {
-        last = (char *) str + strlen( str);
-    }
-
-    size = strlen( str) + strlen( strdate) + 1;
-    s    = new char [size];
-
-    memcpy( s, str, strlen (str)-strlen(last));
-    memcpy( s + strlen(str) -  strlen(last), strdate, strlen (strdate));
-    memcpy( s + strlen(str) -  strlen(last) + strlen(strdate),
-            last,
-            strlen(last));
-    s[size-1] = '\0';
-
-    delete[] strdate;   
-    return s;
+    const char *base = strrchr(str, '/');
+    const char *last = strrchr(base ? base + 1 : str, '.');
+    std::string name(str);
+    name.insert(last ? last - str : name.size(), date);
+    return strDup(name.c_str());
 }
 
 /*------------------------------------------------------------------------------

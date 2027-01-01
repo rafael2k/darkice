@@ -9,6 +9,7 @@ typedef struct {
   char **formats;
   char **inputs;
   gboolean tls;
+  gboolean faac, faac_ps, faac_usac;
 } Backend;
 
 extern Backend backend;

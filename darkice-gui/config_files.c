@@ -154,6 +154,18 @@ gboolean darkice_config_store(GError **error) {
   if (!strcmp(format, "ogg/flac")) format = "flac";
   if (!strcmp(format, "xheaac")) format = "xaac";
   gboolean use_format = !strcmp(section, "icecast2") || !strcmp(section, "file");
+  gboolean ps = !strcmp(format, "aacp (FAAC PS)");
+  gboolean faac = ps || !strcmp(format, "aac (FAAC)") ||
+                  !strcmp(format, "aacp (FAAC)") || !strcmp(format, "xaac (FAAC)");
+  if (faac) {
+    format = ps || g_str_has_prefix(format, "aacp") ? "aacp" :
+             g_str_has_prefix(format, "xaac") ? "xaac" : "aac";
+    if (use_format && (!backend.faac || (ps && !backend.faac_ps) ||
+        (!strcmp(format, "xaac") && !backend.faac_usac)))
+      return invalid(error, gettext("The selected encoder is unavailable in this DarkIce build."));
+    if (use_format && ps && channel[0] != '2')
+      return invalid(error, gettext("Parametric stereo requires stereo input."));
+  }
   if (!backend_format(use_format ? format : "mp3"))
     return invalid(error, gettext("The selected encoder is unavailable in this DarkIce build."));
   if (backend.version && !backend.tls && (tls || (!strcmp(dest, "Icecast 2") && g_str_has_prefix(server, "tls://"))))
@@ -187,6 +199,10 @@ gboolean darkice_config_store(GError **error) {
     g_string_append_printf(cfg, "format = %s\n", format);
   else if (!strcmp(section, "icecast"))
     g_string_append(cfg, "format = mp3\n");
+  if (use_format && faac) {
+    g_string_append(cfg, "aacEncoder = faac\n");
+    if (ps) g_string_append(cfg, "ps = yes\n");
+  }
   g_string_append_printf(cfg, "bitrate = %s\nquality = %s\n",
                          field_text(combo_bitrate), field_text(combo_quality));
 

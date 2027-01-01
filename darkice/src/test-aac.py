@@ -11,7 +11,7 @@ import tempfile
 import wave
 
 
-def check_stream(path, channels):
+def check_stream(path, channels, faac=False):
     data = path.read_bytes()
     offset = 0
     configs = []
@@ -20,8 +20,12 @@ def check_stream(path, channels):
         size = ((data[offset + 1] & 31) << 8) | data[offset + 2]
         # AudioMuxElement.useSameStreamMux is clear at a random access point.
         if not data[offset + 3] & 0x80:
-            # Single-program LATM v0. The escaped audioObjectType is 32 + 10 (USAC).
-            aot = int.from_bytes(data[offset + 5:offset + 7], "big") >> 5
+            # FDK emits LATM v0. FAAC's byte-padded ASC uses LATM v1
+            # with a 10-bit taraBufferFullness and an 18-bit ascLen.
+            assert bool(data[offset + 3] & 0x40) == faac
+            bits = 45 if faac else 16
+            head = int.from_bytes(data[offset + 3:offset + 11], "big")
+            aot = (head >> (64 - bits - 11)) & 2047
             assert aot == ((31 << 6) | 10)
             configs.append(offset)
         offset += 3 + size
@@ -63,6 +67,13 @@ with tempfile.TemporaryDirectory() as tmp:
 ''')
     build = Path("config.h").read_text()
     cfg = root / "darkice.cfg"
+    caps = subprocess.check_output(["./darkice", "--capabilities"], text=True).splitlines()
+    usac = "faac_usac=true" in caps
+    ps = "faac_ps=true" in caps
+    if os.environ.get("TEST_FAAC_USAC"):
+        assert usac, caps
+    if os.environ.get("TEST_FAAC_PS"):
+        assert ps, caps
 
     def run(fmt, channels, bitrate, extra="", error=None, allow_fallback=False):
         mode = "abr" if fmt == "aac" else "cbr"
@@ -90,6 +101,12 @@ fileName = {path}
             assert result.returncode == 1 and error in result.stdout, result.stdout
         else:
             assert result.returncode == 0, result.stdout
+            if "aacEncoder = faac" in extra:
+                assert "Using faac codec" in result.stdout, result.stdout
+            elif fmt in ("aac", "aacp") and "#define HAVE_FDKAAC_LIB 1" in build:
+                assert "Using fdk-aac codec" in result.stdout, result.stdout
+            elif fmt in ("xaac", "xheaac") and "#define HAVE_FDKXHEAAC_LIB 1" in build:
+                assert "Using fdk-xhe-aac" in result.stdout, result.stdout
         if "falling back to AAC-LC" in result.stdout:
             assert allow_fallback and not os.environ.get("TEST_FULL_FDK"), result.stdout
             assert (path.read_bytes()[2] >> 2) & 15 == 3  # 48 kHz AAC-LC
@@ -103,6 +120,17 @@ fileName = {path}
         (root / "tone.raw").write_bytes(pcm.tobytes())
         if "#define HAVE_FDKXHEAAC_LIB 1" in build:
             check_stream(run(fmt, channels, 16 * channels), channels)
+        if usac:
+            check_stream(run(fmt, channels, 16 * channels, "aacEncoder = faac"), channels, True)
+            if "#define HAVE_FDKXHEAAC_LIB 1" not in build:
+                check_stream(run(fmt, channels, 16 * channels), channels, True)
+
+    run("xaac", 2, 32, "aacEncoder = typo", "aacEncoder must be")
+    if usac:
+        run("xaac", 2, 32, "aacEncoder = faac\nliveLoudness = -20", "liveLoudness requires")
+        run("xaac", 2, 32, "aacEncoder = faac\nps = yes", "ps applies only")
+    else:
+        run("xaac", 2, 32, "aacEncoder = faac", "not compiled with xHE-AAC")
 
     if "#define HAVE_FDKXHEAAC_LIB 1" in build:
         run("xaac", 2, 32, "sbr = yes", "sbr applies only")
@@ -110,7 +138,7 @@ fileName = {path}
         run("xaac", 2, 32, "liveLoudness = -9", "liveLoudness")
         run("xaac", 2, 32, "sampleRate = 44100", "must match input")
     else:
-        run("xaac", 2, 32, error="not compiled with xHE-AAC")
+        run("xaac", 2, 32, "aacEncoder = fdk", "not compiled with xHE-AAC")
 
     # The ADTS sample rate index identifies the core rate. SBR doubles it.
     def check_adts(fmt, bitrate, options, expected_index, core_channels=2):
@@ -154,6 +182,9 @@ fileName = {path}
             assert max(map(abs, decoded)) > 500, options
 
     if "#define HAVE_FDKAAC_LIB 1" in build:
+        check_adts("aac", 64, "", 3)
+        check_adts("aac", 64, "aacEncoder = fdk", 3)
+        check_adts("aacp", 64, "aacEncoder = fdk-aac", 3)
         check_short_pipe(128, 'sbr = no')
         if "#define HAVE_SRC_LIB 1" in build:
             check_short_pipe(128, 'sbr = no\nsampleRate = 44100')
@@ -194,10 +225,25 @@ fileName = {path}
                         power = [sum(x*x for x in samples[c::2]) for c in (0, 1)]
                         assert power[active] > 100 * power[1 - active], power
     if "#define HAVE_FAAC_LIB 1" in build:
-        run("aac", 2, 32, "ps = yes", "requires format = aacp")
-        check_adts("aac", 32, "", 3)
-        check_adts("aac", 32, "sbr = no", 3)
+        faac = "aacEncoder = faac\n"
+        check_adts("aac", 32, faac, 3)
+        check_adts("aacp", 32, faac + "sbr = no", 3)
+        if ps:
+            run("aac", 1, 24, faac + "ps = yes", "requires stereo")
+            path = check_adts("aac", 24, faac + "ps = yes", 6, core_channels=1)
+            if os.environ.get("FDK_AAC_DEC"):
+                wav = root / "faac-ps.wav"
+                subprocess.run([os.environ["FDK_AAC_DEC"], path, wav], check=True, timeout=15)
+                with wave.open(str(wav)) as audio:
+                    assert audio.getnchannels() == 2 and audio.getframerate() == 48000
+                    assert abs(audio.getnframes() - 4 * 48000) < 4800
+        else:
+            run("aac", 2, 32, faac + "ps = yes", "encoder-ps")
         if os.environ.get("TEST_FAAC_SBR") == "0":
-            run("aac", 2, 64, "sbr = yes", "requires FAAC 2.0")
+            check_adts("aacp", 32, faac, 3)
+            run("aac", 2, 64, faac + "sbr = yes", "requires FAAC 2.0")
         elif os.environ.get("TEST_FAAC_SBR") == "1":
-            check_adts("aac", 64, "sbr = yes", 6)
+            check_adts("aacp", 32, faac, 6)
+            check_adts("aac", 64, faac + "sbr = yes", 6)
+    else:
+        run("aac", 2, 32, "aacEncoder = faac", "not compiled with FAAC")

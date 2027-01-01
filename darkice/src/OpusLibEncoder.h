@@ -200,6 +200,8 @@ struct OpusCommentHeader {
 class OpusLibEncoder : public AudioEncoder, public virtual Reporter
 {
     private:
+        unsigned int streamSerial = 0;
+        bool restartOnCut() const override { return true; }
 
         /**
          *  Value indicating if the encoding process is going on
@@ -223,7 +225,8 @@ class OpusLibEncoder : public AudioEncoder, public virtual Reporter
         std::vector<short>              input;
         short                           pcm[480 * 2];
         unsigned int                    pending;
-        void                            encodePacket(bool eos);
+        int                             lookahead;
+        void                            encodePacket(bool eos, unsigned int frames = 480);
         bool                            reconnectError;
 
         /**

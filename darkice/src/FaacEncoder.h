@@ -83,6 +83,7 @@
 class FaacEncoder : public AudioEncoder, public virtual Reporter
 {
     private:
+        bool restartOnCut() const override { return usac; }
 
         /**
          *  A flag to indicate if the encoding session is open.
@@ -114,6 +115,8 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
          */
         int                         lowpass;
         SbrMode                     sbr;
+        bool                        usac = false;
+        std::vector<unsigned char>  asc;
         std::vector<unsigned char>  output;
 
         int encode(short *pcm, unsigned int count);
@@ -266,6 +269,10 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
 
 
     public:
+        static bool supportsSbr();
+        static bool supportsPs();
+        static bool supportsUsac();
+
 
         /**
          *  Constructor.
@@ -347,7 +354,8 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
                         unsigned int            outSampleRate = 0,
                         unsigned int            outChannel    = 0,
                         int                     lowpass       = 0,
-                        SbrMode                 sbr           = sbrDefault)
+                        SbrMode                 sbr           = sbrDefault,
+                        bool                    useUsac       = false)
                                                             
             
                     : AudioEncoder ( sink,
@@ -358,6 +366,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
                                      outSampleRate,
                                      outChannel )
         {
+            usac = useUsac;
             init( lowpass, sbr);
         }
 
@@ -371,6 +380,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
                                                             
                     : AudioEncoder( encoder )
         {
+            usac = encoder.usac;
             init( encoder.lowpass, encoder.sbr);
         }
          
@@ -406,6 +416,7 @@ class FaacEncoder : public AudioEncoder, public virtual Reporter
             if ( this != &encoder ) {
                 strip();
                 AudioEncoder::operator=( encoder);
+                usac = encoder.usac;
                 init( encoder.lowpass, encoder.sbr);
             }
 

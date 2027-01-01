@@ -1,4 +1,4 @@
-.TH DARKICE.CFG 5 "December 2026" "DarkIce" "File Formats"
+.TH DARKICE.CFG 5 "January 2027" "DarkIce" "File Formats"
 .SH NAME
 darkice.cfg \- configure live audio capture, recording and streaming
 .SH DESCRIPTION
@@ -84,7 +84,9 @@ Optional JACK client name.
 .TP
 .I paSourceName
 PulseAudio source name, index or default. Use pactl list short sources
-to find the available sources.
+to find the available sources. With PipeWire, run pipewire-pulse in the
+same user session and select the .monitor source of the playback sink
+to capture desktop audio.
 .SH STANDARD INPUT
 With device = stdin, supply signed little-endian PCM, interleaved for stereo.
 Set bitsPerSample to 16 or 24, channel to 1 or 2 and sampleRate to the
@@ -137,13 +139,13 @@ Legacy server restrictions are listed below.
 .TP
 .I format
 Use opus, vorbis or flac for Ogg audio, mp3 for LAME, mp2 for TwoLAME,
-aac for FAAC, aacp for FDK-AAC or xaac for xHE-AAC.
+aac or aacp for ADTS, or xaac for xHE-AAC.
 The alias xheaac also selects xaac.
 .TP
 .I bitrateMode
 Required. Select cbr for constant, abr for average or vbr for variable
 bitrate. Supported modes depend on the encoder. Use cbr for Opus,
-FDK-AAC and xHE-AAC, and abr for FAAC.
+AAC and xHE-AAC. For ADTS with FDK, abr also accepts a target bitrate.
 .TP
 .I bitrate
 Target in kbit/s, for example 96. A positive bitrate is required for
@@ -174,23 +176,32 @@ channel count for xHE-AAC and 24-bit audio.
 .I "lowpass, highpass"
 Optional MP3 filter cutoff frequencies in Hz.
 .SS AAC profiles
-FAAC and FDK-AAC produce ADTS. The xaac encoder requires fdk-xhe-aac
-from FDK-AAC 3 or later and 16-bit mono or stereo input. It sends USAC
-in LOAS/LATM. Use a compatible player and a mount such as radio.loas.
+Both [icecast2-N] and [file-N] accept the following settings.
+The xaac format sends USAC in LOAS/LATM and requires cbr, 16-bit mono
+or stereo input and unchanged sample rate and channel count.
+.TP
+.I aacEncoder
+Select fdk (alias fdk-aac) or faac for this output. If omitted, prefer
+FDK for aac, aacp and xaac. Use FAAC if the corresponding FDK library
+was omitted at build time. An explicit selection requires that backend.
+FDK uses fdk-aac for ADTS and the separate fdk-xhe-aac 3.0+ for xaac.
+FAAC requires version 3.2+ with USAC enabled for xaac.
+To preserve FAAC-specific settings such as VBR for format = aac
+when upgrading to DarkIce 1.9, add aacEncoder = faac.
 .TP
 .I sbr
 For aac and aacp, yes requests HE-AAC v1 and no requests AAC-LC.
-By default FAAC selects AAC-LC. FDK-AAC selects HE-AAC below 64 kbit/s
-when supported and AAC-LC otherwise. Explicit HE-AAC requires a library
-with SBR support. For FAAC this requires version 2 or later.
+By default aac selects AAC-LC. The aacp format selects HE-AAC below
+64 kbit/s when supported and AAC-LC otherwise. Explicit HE-AAC requires
+SBR support in FDK or FAAC 2.0+.
 .TP
 .I ps
-Set to yes for HE-AAC v2 with parametric stereo. Requires aacp and
-stereo input and output. This enables SBR and conflicts with sbr = no.
-The default is off. Omit both ps and sbr for xaac.
+Set to yes for HE-AAC v2 with aac or aacp. Requires stereo input and
+output and PS support in FDK or FAAC 3.1+. This enables SBR and
+conflicts with sbr = no. Default no. Omit both ps and sbr for xaac.
 .TP
 .I liveLoudness
-For xaac, set the live loudness level from \-31 to \-10 LUFS.
+For xaac with FDK only, set the live loudness level from \-31 to \-10 LUFS.
 Default \-23.
 .SH LEGACY SERVERS
 .SS Icecast 1
@@ -236,6 +247,18 @@ fileName or localDumpFile. Default no.
 Optional
 .BR strftime (3)
 pattern for fileAddDate. The default is [%m-%d-%Y-%H-%M-%S].
+.SS Splitting recordings
+Send SIGUSR1 to the DarkIce process to split recordings while streaming.
+With fileAddDate = yes, each new file gets the current local time. If the
+name already exists, the cut is skipped. Choose a pattern that changes
+between cuts. Ogg recordings start a new logical stream at the cut.
+.PP
+For undated recordings, first write an unused archive path on the same
+filesystem to the first line of /tmp/darkice.SECTION.PID. Substitute the
+section name without brackets and the DarkIce process ID, for example
+/tmp/darkice.file-0.1234 or /tmp/darkice.icecast2-0.1234. Update this
+path before each cut. DarkIce archives the previous file and starts a
+new recording at the configured name.
 .SH EXAMPLES
 .SS Record a ten-second Opus clip
 .nf
@@ -281,7 +304,6 @@ Use this in place of [file-0] with the 16-bit input above.
 format = xaac
 bitrateMode = cbr
 bitrate = 32
-liveLoudness = \-23
 fileName = capture.loas
 .fi
 .SH "SEE ALSO"

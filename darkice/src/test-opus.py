@@ -18,6 +18,7 @@ def check(path, channels):
     page = data.rindex(b"OggS")
     assert data[page + 5] & 4  # End of stream
     frames = int.from_bytes(data[page + 6:page + 14], "little")
+    frames -= int.from_bytes(data[header + 10:header + 12], "little")
     assert abs(frames - 48000) <= 1440, frames
     if not shutil.which("ffmpeg"):
         return

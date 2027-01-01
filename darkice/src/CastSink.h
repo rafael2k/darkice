@@ -367,8 +367,9 @@ class CastSink : public Sink, public virtual Reporter
          *  This usually means separating the data sent to the sink up
          *  until now, and start saving a new chunk of data.
          */
-        inline virtual void
-        cut ( void )                                    throw ()
+        bool prepareCut() override { return streamDump != 0 && streamDump->prepareCut(); }
+
+        void cut() override
         {
             if ( streamDump != 0 ) {
                 streamDump->cut();

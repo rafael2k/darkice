@@ -112,6 +112,7 @@ class FileSink : public Sink, public virtual Reporter
         int         fileDescriptor;
         // A reconnect reopens the same recording within this session.
         bool        openedOnce = false;
+        std::string nextName, archiveName;
 
         /**
          *  Actual filename f.e. when using fileAddDate.
@@ -286,8 +287,8 @@ class FileSink : public Sink, public virtual Reporter
          *  This usually means separating the data sent to the sink up
          *  until now, and start saving a new chunk of data.
          */
-        virtual void
-        cut ( void )                                    throw ();
+        bool prepareCut() override;
+        void cut() override;
 
         /**
          *  Close the FileSink.

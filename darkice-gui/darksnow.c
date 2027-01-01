@@ -223,7 +223,7 @@ static void update_destination(GtkWidget *widget, gpointer data) {
   gboolean use_format = file || !strcmp(dest, "Icecast 2") || !strcmp(dest, "Icecast 2 (TLS)");
   gtk_widget_set_sensitive(combo_format, use_format);
   gtk_widget_set_tooltip_text(combo_format, use_format ?
-      gettext("Choose xaac for xHE-AAC with FDK 3. Use Constant bitrate and 16-bit input.") :
+      gettext("AAC prefers FDK. Choose a FAAC preset to override it. Use Constant bitrate and 16-bit input for xaac.") :
       gettext("DarkSnow uses MP3 for Icecast 1 and Shoutcast."));
   gtk_entry_set_placeholder_text(GTK_ENTRY(entry_localdump),
                                  file ? gettext("Recording filename") : gettext("Optional"));
@@ -284,6 +284,9 @@ static void create_form(GtkWidget *notebook) {
     if (backend_format(g_str_has_prefix(name, "ogg/") ? name + 4 : name))
       add_options(available, name);
   }
+  if (backend.faac) add_options(available, "aac (FAAC)|aacp (FAAC)");
+  if (backend.faac_ps) add_options(available, "aacp (FAAC PS)");
+  if (backend.faac_usac) add_options(available, "xaac (FAAC)");
   combo_format = choices(audio, 4, gettext("Format: "), available);
   g_autofree char *modes = g_strjoin("|", gettext("Constant"), gettext("Average"),
                                      gettext("Variable"), NULL);

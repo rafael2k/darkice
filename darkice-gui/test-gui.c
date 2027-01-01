@@ -121,6 +121,20 @@ static gboolean exercise(gpointer unused) {
   wait_for_stop();
 
   set(combo_icecast, "Icecast 2 (TLS)");
+  set(combo_format, "xaac (FAAC)");
+  g_assert_false(darkice_config_store(&error));
+  g_clear_error(&error);
+  backend.faac = backend.faac_ps = backend.faac_usac = TRUE;
+  g_assert_true(darkice_config_store(&error));
+  g_clear_pointer(&cfg, g_free);
+  g_assert_true(g_file_get_contents(darkice_cfg, &cfg, NULL, NULL));
+  g_assert_nonnull(strstr(cfg, "format = xaac\naacEncoder = faac\n"));
+  set(combo_format, "aacp (FAAC PS)");
+  g_assert_true(darkice_config_store(&error));
+  g_clear_pointer(&cfg, g_free);
+  g_assert_true(g_file_get_contents(darkice_cfg, &cfg, NULL, NULL));
+  g_assert_nonnull(strstr(cfg, "format = aacp\naacEncoder = faac\nps = yes\n"));
+  set(combo_format, "xaac");
   set(combo_device, "hw:CARD=Audio,DEV=1");
   set(combo_bitspersample, "24 (S24_3LE)");
   g_assert_false(darkice_config_store(&error)); /* xaac expects 16 bits */
