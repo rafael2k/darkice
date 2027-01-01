@@ -83,6 +83,7 @@
 class FaacEncoder : public AudioEncoder, public virtual Reporter
 {
     private:
+        bool restartOnCut() const override { return usac; }
 
         /**
          *  A flag to indicate if the encoding session is open.

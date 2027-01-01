@@ -203,6 +203,7 @@ MultiThreadedConnector :: transfer ( std::uint64_t       bytes,
         if (!count) break;
 
         pthread_mutex_lock(&mutexProduce);
+        if (Util::takeCut()) cut();
         dataBuffer = buffer.data();
         dataSize = count;
         for (unsigned int i = 0; i < numSinks; ++i)

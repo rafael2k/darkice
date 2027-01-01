@@ -17,6 +17,7 @@
 class XheAacEncoder : public AudioEncoder, public virtual Reporter
 {
     private:
+        bool restartOnCut() const override { return true; }
         IIS_XHEAACENC_INSTANCE_HANDLE handle;
         float liveLoudness;
         std::vector<float> samples;

@@ -45,7 +45,8 @@ AFLIB_SOURCE = aflibDebug.h\
                 aflibConverterSmallFilter.h
 endif
 
-darkice_SOURCES =   AudioEncoder.h\
+darkice_SOURCES =   OggDump.h\
+                    AudioEncoder.h\
                     AudioSource.h\
                     StdinSource.h\
                     StdinSource.cpp\
@@ -124,7 +125,7 @@ EXTRA_darkice_SOURCES = aflibDebug.h\
                         aflibConverterLargeFilter.h\
                         aflibConverterSmallFilter.h
 
-EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py test-stream.py test-stop.py test-jack.py test-stdin.py
+EXTRA_DIST = test-aac.py test-opus.py test-pcm24.py test-stream.py test-stop.py test-jack.py test-stdin.py test-cut.py
 check_PROGRAMS = test-buffered test-transfer test-util
 test_transfer_SOURCES = test-transfer.cpp Connector.cpp MultiThreadedConnector.cpp Util.cpp Exception.cpp Reporter.cpp
 test_transfer_CXXFLAGS = $(PTHREAD_CFLAGS)
@@ -138,7 +139,7 @@ if TEST_JACK
 TESTS += test-jack.py
 endif
 if TEST_STDIN
-TESTS += test-stdin.py
+TESTS += test-stdin.py test-cut.py
 endif
 if TEST_STOP
 TESTS += test-stop.py

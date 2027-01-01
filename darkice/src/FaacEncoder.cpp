@@ -315,7 +315,7 @@ FaacEncoder :: open ( void )
         }
 #endif
         output.resize(maxOutputBytes);
-        if (!getSink()->open()) {
+        if (!openSink()) {
             throw Exception(__FILE__, __LINE__, "faac lib opening underlying sink error");
         }
     } catch (...) {
@@ -486,11 +486,11 @@ FaacEncoder :: close ( void )
             getSink()->flush();
         } catch (...) {
             faacEncClose(encoderHandle);
-            getSink()->close();
+            closeSink();
             throw;
         }
         faacEncClose(encoderHandle);
-        getSink()->close();
+        closeSink();
     }
 }
 

@@ -249,8 +249,9 @@ class FileCast : public CastSink
          *  This usually means separating the data sent to the sink up
          *  until now, and start saving a new chunk of data.
          */
-        inline virtual void
-        cut ( void )                                    throw ()
+        bool prepareCut() override { return targetFile->prepareCut(); }
+
+        void cut() override
         {
             targetFile->cut();
         }

@@ -53,6 +53,7 @@
 class FlacLibEncoder : public AudioEncoder, public virtual Reporter
 {
     private:
+        bool restartOnCut() const override { return true; }
 
         /**
          *  Value indicating if the encoding process is going on

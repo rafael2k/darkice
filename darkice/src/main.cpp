@@ -295,6 +295,6 @@ showUsage (     std::ostream      & os )
 static void
 sigusr1Handler(int    value)
 {
-    darkice->cut();
+    Util::requestCut();
 }
 

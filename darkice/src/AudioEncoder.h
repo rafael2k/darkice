@@ -176,6 +176,12 @@ class AudioEncoder : public Sink, public virtual Referable
 
 
     protected:
+        // An Ogg chain or a new USAC sequence needs a fresh codec session,
+        // but the network transport must stay logged in across a file cut.
+        bool rotating = false;
+        virtual bool restartOnCut() const { return false; }
+        bool openSink() { return rotating || sink->open(); }
+        void closeSink() { if (!rotating) sink->close(); }
 
         /**
          *  Default constructor. Always throws an Exception.
@@ -478,10 +484,24 @@ class AudioEncoder : public Sink, public virtual Referable
          *
          *  Typically this action is delegated to the underlying sink.
          */
-        inline virtual void
-        cut ( void )                                    throw ()
+        void cut() override
         {
-            sink->cut();
+            if (!sink->prepareCut()) return;
+            if (!restartOnCut()) {
+                sink->cut();
+                return;
+            }
+            rotating = true;
+            try {
+                close(); // drain and write EOS to the current file
+                sink->cut();
+                if (!open()) throw Exception(__FILE__, __LINE__, "encoder restart failed");
+                rotating = false;
+            } catch (...) {
+                rotating = false;
+                sink->close();
+                throw;
+            }
         }
 
 };

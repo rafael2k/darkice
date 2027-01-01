@@ -163,7 +163,7 @@ OpusLibEncoder :: open ( void )
     }
 
     // open the underlying sink
-    if ( !getSink()->open() ) {
+    if ( !openSink() ) {
         throw Exception( __FILE__, __LINE__,
                          "opus lib opening underlying sink error");
     }
@@ -218,7 +218,7 @@ OpusLibEncoder :: open ( void )
                 break;
     }
 
-    if ( (ret = ogg_stream_init( &oggStreamState, 0)) ) {
+    if ( (ret = ogg_stream_init( &oggStreamState, streamSerial++)) ) {
         throw Exception( __FILE__, __LINE__, "ogg stream init error", ret);
     }
 
@@ -227,7 +227,10 @@ OpusLibEncoder :: open ( void )
     strncpy(header.magic, "OpusHead", 8);
     header.version = 1;
     header.channels = getOutChannel();
-    header.preskip = 0;
+    if (opus_encoder_ctl(opusEncoder, OPUS_GET_LOOKAHEAD(&lookahead)) != OPUS_OK ||
+        lookahead < 0 || lookahead > 65535)
+        throw Exception(__FILE__, __LINE__, "invalid Opus encoder delay");
+    header.preskip = lookahead;
     header.samplerate = getInSampleRate();
     header.gain = 0; // technically a fixed-point decimal.
     header.chanmap = 0;
@@ -403,14 +406,14 @@ OpusLibEncoder :: write ( const void    * buf,
 }
 
 void
-OpusLibEncoder :: encodePacket(bool eos)
+OpusLibEncoder :: encodePacket(bool eos, unsigned int frames)
 {
     unsigned char packet[1275 * 3 + 7];
     int bytes = opus_encode(opusEncoder, pcm, 480, packet, sizeof(packet));
     if (bytes < 0)
         throw Exception(__FILE__, __LINE__, "Opus encoder error: ", opus_strerror(bytes));
     pending = 0;
-    oggGranulePosition += 480;
+    oggGranulePosition += frames;
     opusBlocksOut(bytes, packet, eos);
 }
 
@@ -423,8 +426,16 @@ OpusLibEncoder :: flush ( void )
         pending = input.size() / getOutChannel();
         input.clear();
     }
+    // Feed enough silence to recover the codec delay. The final granule
+    // excludes packet padding, so adjacent recordings have no extra gap.
+    unsigned int remaining = pending + lookahead;
+    while (remaining > 480) {
+        std::fill(pcm + pending * getOutChannel(), pcm + 480 * getOutChannel(), 0);
+        encodePacket(false);
+        remaining -= 480;
+    }
     std::fill(pcm + pending * getOutChannel(), pcm + 480 * getOutChannel(), 0);
-    encodePacket(true);
+    encodePacket(true, remaining);
     getSink()->flush();
 }
 
@@ -484,7 +495,7 @@ OpusLibEncoder :: close ( void )
         opusEncoder = NULL;
 
         encoderOpen = false;
-        getSink()->close();
+        closeSink();
     }
 }
 

@@ -77,6 +77,9 @@
 #include "IceCast2.h"
 #include "ShoutCast.h"
 #include "FileCast.h"
+#if defined(HAVE_VORBIS_LIB) || defined(HAVE_OPUS_LIB) || defined(HAVE_FLAC_LIB)
+#include "OggDump.h"
+#endif
 #include "MultiThreadedConnector.h"
 #include "DarkIce.h"
 
@@ -722,7 +725,12 @@ DarkIce :: configIceCast2 (  const Config      & config,
 
         // check for and create the local dump file if needed
         if ( localDumpName != 0 ) {
-            localDumpFile = new FileSink( stream, localDumpName,
+#if defined(HAVE_VORBIS_LIB) || defined(HAVE_OPUS_LIB) || defined(HAVE_FLAC_LIB)
+            if (format == IceCast2::oggOpus || format == IceCast2::oggVorbis || format == IceCast2::oggFlac)
+                localDumpFile = new OggDump(stream, localDumpName, fileAddDate, fileDateFormat);
+            else
+#endif
+                localDumpFile = new FileSink( stream, localDumpName,
                                           fileAddDate, fileDateFormat );
             if ( !localDumpFile->exists() ) {
                 if ( !localDumpFile->create() ) {

@@ -85,14 +85,14 @@ FlacLibEncoder :: open ( void )
     }
 
     // open the underlying sink
-    if ( !getSink()->open() ) {
+    if ( !openSink() ) {
         throw Exception( __FILE__, __LINE__,
                          "FLAC lib opening underlying sink error");
     }
 
     se = FLAC__stream_encoder_new();
     if (!se) {
-        getSink()->close();
+        closeSink();
         throw Exception( __FILE__, __LINE__,
                          "FLAC encoder creation error");
     }
@@ -109,7 +109,7 @@ FlacLibEncoder :: open ( void )
     if (status != FLAC__STREAM_ENCODER_INIT_STATUS_OK) {
         FLAC__stream_encoder_delete(se);
         se = NULL;
-        getSink()->close();
+        closeSink();
         throw Exception( __FILE__, __LINE__,
                          "FLAC encoder initialisation failed");
     }
@@ -193,11 +193,11 @@ FlacLibEncoder :: close ( void )
         encoderOpen = false;
 
         if (!finished) {
-            getSink()->close();
+            closeSink();
             throw Exception(__FILE__, __LINE__, "FLAC stream finalization failed");
         }
         getSink()->flush();
-        getSink()->close();
+        closeSink();
     }
 }
 

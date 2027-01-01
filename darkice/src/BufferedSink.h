@@ -389,10 +389,17 @@ class BufferedSink : public Sink, public virtual Reporter
          *  This usually means separating the data sent to the sink up
          *  until now, and start saving a new chunk of data.
          */
-        inline virtual void
-        cut ( void )                                    throw ()
+        bool prepareCut() override { return sink->prepareCut(); }
+
+        void cut() override
         {
             flush();
+            // The dump follows bytes accepted by the server. Never start a
+            // new file halfway through a queued page from the previous one.
+            if (inp != outp) {
+                reportEvent(1, "Recording cut skipped: output buffer not empty");
+                return;
+            }
             sink->cut();
         }
 
