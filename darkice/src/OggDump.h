@@ -51,7 +51,8 @@ public:
         while (ogg_sync_pageout(&sync, &page) > 0) {
             commit(false);
             headerSize = page.header_len;
-            last.assign(page.header, page.header + page.header_len + page.body_len);
+            last.assign(page.header, page.header + page.header_len);
+            last.insert(last.end(), page.body, page.body + page.body_len);
             if (ogg_page_eos(&page)) commit(true);
         }
         return len;
